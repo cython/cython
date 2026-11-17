@@ -53,6 +53,10 @@ Bugs fixed
 * Some concurrency and cleanup issues were resolved for the compilation cache.
   Patch by Vyas Ramasubramani.  (Github issue :issue:`8108`)
 
+* Optimised comparisons of Python objects in ``nogil`` sections were not rejected,
+  although the generated comparison code requires the GIL.
+  (Github issue :issue:`7500`)
+
 Other changes
 -------------
 
