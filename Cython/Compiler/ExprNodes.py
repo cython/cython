@@ -14282,19 +14282,7 @@ class CmpNode:
     special_bool_cmp_function = None
     special_bool_cmp_utility_code = None
     special_bool_extra_args = []
-
-    def needs_gil(self):
-        # Optimised comparisons call into the Python C-API even when their
-        # result is a C bint, so they require the GIL.  "is" comparisons and
-        # memoryview None checks only compare pointers, and "in" checks on
-        # C pointers are transformed into C loops.
-        if self.special_bool_cmp_function:
-            return True
-        if self.operator in ('is', 'is_not') or self.is_ptr_contains():
-            return False
-        if getattr(self, 'is_memslice_nonecheck', False):
-            return False
-        return self.has_python_operands()
+    is_memslice_nonecheck = False
 
     def infer_type(self, env):
         # TODO: Actually implement this (after merging with -unstable).
@@ -14450,11 +14438,28 @@ class CmpNode:
               (op, operand1.type, operand2.type))
 
     def is_python_comparison(self):
-        return (self.special_bool_cmp_function is None
-            and not self.is_ptr_contains()
-            and (self.has_python_operands()
-                 or (self.cascade and self.cascade.is_python_comparison())
-                 or self.operator in ('in', 'not_in')))
+        """Test whether the comparison is evaluated with Python semantics.
+
+        Such comparisons require the GIL, which is why this is also used as
+        the nogil check.  Optimised ``special_bool_cmp_function`` helpers call
+        into the Python C-API even when they produce a C ``bint``, whereas
+        ``is``/``is_not``, memoryview ``None`` checks, C++ operator overloads
+        and ``in`` checks on C pointer slices are plain C comparisons.
+        ``SwitchTransform`` uses the same predicate to identify comparisons
+        that cannot be turned into a C switch statement.
+        """
+        if self.special_bool_cmp_function:
+            return True
+        if (self.operator not in ('is', 'is_not')
+                and not self.is_memslice_nonecheck
+                and not self.is_ptr_contains()
+                and not self.is_cpp_comparison()
+                and (self.has_python_operands() or self.operator in ('in', 'not_in'))):
+            return True
+        # The cascade may be unanalysed for unsupported C++ or Pythran comparisons.
+        return bool(self.cascade
+                    and self.cascade.operand2.type is not None
+                    and self.cascade.is_python_comparison())
 
     def coerce_operands_to(self, dst_type, env):
         operand2 = self.operand2
@@ -14705,7 +14710,6 @@ class PrimaryCmpNode(ExprNode, CmpNode):
 
     cascade = None
     coerced_operand2 = None
-    is_memslice_nonecheck = False
 
     def infer_type(self, env):
         type1 = self.operand1.infer_type(env)
@@ -14863,7 +14867,7 @@ class PrimaryCmpNode(ExprNode, CmpNode):
             or self.operand2.type.is_pyobject)
 
     def nogil_check(self, env):
-        if self.needs_gil():
+        if self.is_python_comparison():
             self.gil_error()
         else:
             super().nogil_check(env)
@@ -14976,10 +14980,6 @@ class CascadedCmpNode(Node, CmpNode):
 
     def has_python_operands(self):
         return self.operand2.type.is_pyobject
-
-    def nogil_check(self, env):
-        if self.needs_gil():
-            self.gil_error()
 
     def is_cpp_comparison(self):
         # cascaded comparisons aren't currently implemented for c++ classes.

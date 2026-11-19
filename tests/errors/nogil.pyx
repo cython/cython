@@ -114,13 +114,25 @@ cdef int nogil_comparisons(str s, dict d, set st, list lst, object obj) nogil:
     r = (s not in st)
     r = (s in lst)
     r = (s in "abc")
-    if obj == obj:
+    if obj == 1:
         r = 1
     if obj < obj:
         r = 1
+    if s is s == "a":
+        r = 1
     if s is None:
         r = 1
+    if s is s is None:
+        r = 1
     return r
+
+cdef bint nogil_allowed_comparisons(int* p, int value, int[:] ms) nogil:
+    if value in p[:4]:
+        return True
+    return ms == None
+
+cdef bint nogil_char_literal_contains(char c) nogil:
+    return c in b" "
 
 
 _ERRORS = u"""
@@ -205,4 +217,6 @@ _ERRORS = u"""
 116:11: Operation not allowed without gil
 117:11: Operation not allowed without gil
 119:11: Operation not allowed without gil
+121:9: Operation not allowed without gil
+135:13: Operation not allowed without gil
 """
