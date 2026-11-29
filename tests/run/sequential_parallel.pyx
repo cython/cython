@@ -19,6 +19,17 @@ except ImportError:
     def next(it):
         return it.next()
 
+cdef extern from *:
+    """
+    #if __clang__
+    #define IS_CLANG = 1
+    #else
+    #define IS_CLANG = 0
+    #endif
+    """
+    enum:
+        IS_CLANG
+
 def skip_in_freethreading(f):
     # defined in parallel.pyx
     if "OPENMP_PARALLEL" in globals():
@@ -26,6 +37,15 @@ def skip_in_freethreading(f):
             return None
     return f
 
+def skip_if_openmp_clang(f):
+    # OPENMP_PARALLEL is defined in parallel.pyx
+    if "OPENMP_PARALLEL" in globals() and IS_CLANG:
+        return None
+    return f
+
+# see https://github.com/cython/cython/issues/8129#issuecomment-7261803521 for
+# explanation of the skip - lastprivate and schedule=dynamic seem unreliable with clang.
+@skip_if_openmp_clang
 #@cython.test_assert_path_exists(
 #    "//ParallelWithBlockNode//ParallelRangeNode[@schedule = 'dynamic']",
 #    "//GILStatNode[@state = 'nogil]//ParallelRangeNode")
