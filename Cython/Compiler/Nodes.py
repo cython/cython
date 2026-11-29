@@ -10647,14 +10647,14 @@ class ParallelStatNode(StatNode, ParallelNode):
                 code.putln("%s = %s;" % (private_cname, temp_cname))
 
             # parallel why can be a bitmask of more than one value.
-            # If error is set, it always takes precendence
+            # If error is set, it always takes precedence
             if self.error_label_used:
                 code.globalstate.use_utility_code(restore_exception_utility_code)
                 code.putln(f"if ({Naming.parallel_why_private} & 8) {{")
                 self.restore_parallel_exception(code)
                 code.put_goto(code.error_label)
                 code.putln("}")
-            
+
             # Ordering of return, break and continue somewhat arbitrary and just represents
             # a race where two threads reached them at the same time.
             if return_:
