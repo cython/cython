@@ -5,7 +5,7 @@
 >>> import sys
 >>> def references_lost(build):
 ...     holder = Holder()
-...     keep = [holder.item] * 10  # a release too many shows in the count
+...     keep = [holder.item] * 10
 ...     before = sys.getrefcount(holder.item)
 ...     set_fail_append(True)
 ...     try:
