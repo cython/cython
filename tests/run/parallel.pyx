@@ -10,11 +10,18 @@ openmp.omp_set_nested(1)
 
 cdef extern from *:
     """
-    #if (defined(__has_feature) && __has_feature(thread_sanitizer)) || defined(__SANITIZE_THREAD__)
-    #define IS_THREAD_SANITIZED 1
+    #if defined(__SANITIZE_THREAD__)
+        #define IS_THREAD_SANITIZED 1
+    #elif defined(__has_feature)
+        #if __has_feature(thread_sanitizer)
+            #define IS_THREAD_SANITIZED 1
+        #else
+            #define IS_THREAD_SANITIZED 0
+        #endif
     #else
-    #define IS_THREAD_SANITIZED 0
+        #define IS_THREAD_SANITIZED 0
     #endif
+    
     """
     enum:
         IS_THREAD_SANITIZED
