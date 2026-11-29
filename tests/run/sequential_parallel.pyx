@@ -22,9 +22,9 @@ except ImportError:
 cdef extern from *:
     """
     #if __clang__
-    #define IS_CLANG = 1
+    #define IS_CLANG 1
     #else
-    #define IS_CLANG = 0
+    #define IS_CLANG 0
     #endif
     """
     enum:
