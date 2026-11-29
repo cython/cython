@@ -32,8 +32,71 @@ Bugs fixed
 * Type references in internal freelists were not considered for garbage collection.
   (Github issue :issue:`8096`)
 
+* Iteration over literal sequences of mixed item types, e.g. ``(123, 123.45)`` or
+  ``[True, 2]``, could change the type or value of the loop variable, e.g.
+  ``123`` -> ``123.0`` or ``True`` -> ``1``.
+  (Github issue :issue:`8103`)
+
+* Iteration over literal sequences of one-character byte strings, e.g. ``[b'a', b'b']``,
+  could yield integers instead of bytes objects as loop variable values.
+  (Github issue :issue:`8103`)
+
+* ``libcpp.string`` not longer requires the C++17 ``string_view`` header.
+  (Github issue :issue:`8126`)
+
+* Memoryviews did not report their full buffer size to Python's ``sys.getsizeof()``.
+  Patch by 0z5a.  (Github issue :issue:`7073`)
+
+* ``pass`` statements were rejected in a few valid places.
+  (Github issue :issue:`8038`)
+
+* Some concurrency and cleanup issues were resolved for the compilation cache.
+  Patch by Vyas Ramasubramani.  (Github issue :issue:`8108`)
+
 Other changes
 -------------
+
+
+3.3.2 (2026-11-25)
+==================
+
+Bugs fixed
+----------
+
+* Since Cython 3.3.0, parallel code following a ``prange()`` for-loop could start executing
+  before all loop iterations had finished.
+  Patch by Arthur Lacote.  (Github issue :issue:`8120`)
+
+* A race condition in the auto-pickle code was fixed for freethreading builds.
+  (Github issue :issue:`8107`)
+
+* ``None`` default values passed into optimised string methods (as start/end position)
+  were mishandled and let the call fail.
+  (Github issue :issue:`8098`)
+
+* Decoding bytes literals in place crashed Cython.
+  Patch by 0z5a.  (Github issue :issue:`8134`)
+
+* ``cython.collection_type()`` did not work in PyPy.
+  (Github issue :issue:`8133`)
+
+* Warnings about "implicit ``__init__.py`` creation" in Bazel builds were resolved.
+  Patch by David Sanderson.  (Github issue :issue:`8132`)
+
+* ``Errors.close_listing_file()`` failed to clear the echo file reference,
+  allowing later writes to closed files.
+  Patch by Lumír Balhar.  (Github issue :issue:`8128`)
+
+Other changes
+-------------
+
+* Limited API builds now explicitly use the ``Py_IncRef()`` / ``Py_DecRef()`` functions
+  instead of the respective macros to make it safer to use modules built for old Limited API
+  versions in CPython 3.14 and later.
+  (Github issue :issue:`8125`)
+
+* Cythonizing under GraalPython now avoids parallel jobs by default to limit the memory usage.
+  Patch by Michael Šimáček.  (Github issue :issue:`8143`)
 
 
 3.3.1 (2026-11-01)

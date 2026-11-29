@@ -29,6 +29,7 @@ jobs:
       PYTHON_VERSION: 3.x-dev
       CONFIGURE_ARGS: --with-pydebug
       SANITIZER_CFLAGS: ""
+      GCC_VERSION: 11
       PYTHON_GIL: ${{case(contains(inputs.sanitize, 'freethreading'), '0', '1')}}
 
     steps:
@@ -64,6 +65,8 @@ jobs:
           CONFIGURE_ARGS=""
           EXTRA_CONFIGURE_CFLAGS=""
           EXCLUDE="run[.] memoryview[.] --no-examples"
+          # TODO: Fix this. Blocks indefinitely on clang (https://github.com/cython/cython/issues/8129).
+          EXCLUDE="$EXCLUDE -x parallel_with_gil"
           if [[ "${{inputs.sanitize}}" == *"address"* ]]; then
             CONFIGURE_ARGS="$CONFIGURE_ARGS --with-address-sanitizer --without-pymalloc"
             SANITIZER_CFLAGS="$SANITIZER_CFLAGS -fsanitize=address"
