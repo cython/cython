@@ -6845,6 +6845,8 @@ def build_c_call_code(func_type, function_cname, args, opt_arg_struct_cname=None
 
     for formal_arg, actual_arg in mapped_args[:expected_nargs]:
         arg_code = actual_arg.move_result_rhs_as(formal_arg.type)
+        if formal_arg.is_restrict_memview():
+            arg_code = f"__Pyx_memslice_to_restrict({arg_code})"
         arg_list_code.append(arg_code)
 
     if func_type.is_overridable:

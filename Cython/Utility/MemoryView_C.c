@@ -14,6 +14,22 @@ typedef struct {
   Py_ssize_t suboffsets[{{max_dims}}];
 } $memviewslice_cname;
 
+/* Layout-compatible slice struct used for 'restrict' memoryview function parameters. */
+typedef struct {
+  struct $memview_objstruct_cname *memview;
+  char *CYTHON_RESTRICT data;
+  Py_ssize_t shape[{{max_dims}}];
+  Py_ssize_t strides[{{max_dims}}];
+  Py_ssize_t suboffsets[{{max_dims}}];
+} ${memviewslice_cname}_restrict;
+
+static CYTHON_INLINE ${memviewslice_cname}_restrict __Pyx_memslice_to_restrict($memviewslice_cname s) {
+  ${memviewslice_cname}_restrict r; memcpy(&r, &s, sizeof(r)); return r;
+}
+static CYTHON_INLINE $memviewslice_cname __Pyx_memslice_from_restrict(${memviewslice_cname}_restrict r) {
+  $memviewslice_cname s; memcpy(&s, &r, sizeof(s)); return s;
+}
+
 // used for "len(memviewslice)"
 #define __Pyx_MemoryView_Len(m)  (m.shape[0])
 

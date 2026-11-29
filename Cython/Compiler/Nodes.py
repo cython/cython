@@ -762,6 +762,8 @@ class CFuncDeclaratorNode(CDeclaratorNode):
                 func_arg.not_none = True
             if arg_node.or_none:
                 func_arg.or_none = True
+            if arg_node.is_restrict and not arg_node.default:
+                func_arg.is_restrict = True
             func_type_args.append(func_arg)
             if arg_node.default:
                 self.optional_arg_count += 1
@@ -930,10 +932,21 @@ class CQualifierDeclaratorNode(CDeclaratorNode):
     # is_restrict   boolean
 
     child_attrs = ["base"]
+    is_name_restrict = False
+    memview_restrict = False
 
     def analyse(self, base_type, env, nonempty=0, visibility=None, in_pxd=False):
         if isinstance(self.base, CFuncDeclaratorNode) and self.is_restrict:
             error(self.pos, "Restrict qualifier cannot be applied to function type")
+        if self.is_restrict and base_type.is_memoryviewslice and env.is_local_scope:
+            warning(self.pos, "Restrict qualifier of memoryview type is ignored in local variable type", level=2)
+        if self.is_restrict and base_type.is_memoryviewslice:
+            # Only meaningful for function arguments: the C parameter is declared with
+            # the restrict slice struct (see FuncDefNode.generate_restrict_arg_copies).
+            self.memview_restrict = True
+            return self.base.analyse(base_type, env, nonempty=nonempty, visibility=visibility, in_pxd=in_pxd)
+        if self.is_name_restrict and not base_type.is_ptr:
+            error(self.pos, "Restrict qualifier can only be applied to pointer or memoryview types")
         if base_type.is_pyobject:
             error(self.pos,
                   "Const/restrict base type cannot be a Python object")
@@ -983,6 +996,7 @@ class CArgDeclNode(Node):
     defaults_class_key = None
     type_from_annotation = False
     type_according_to_pxd = None
+    is_restrict = False  # restrict-qualified memoryview argument
 
     def declared_name(self):
         return self.declarator.declared_name()
@@ -1050,6 +1064,8 @@ class CArgDeclNode(Node):
             if arg_type is not None:
                 base_type = arg_type
         name, type_ = self.declarator.analyse(base_type, env, nonempty=nonempty)
+        if isinstance(self.declarator, CQualifierDeclaratorNode) and self.declarator.memview_restrict:
+            self.is_restrict = True
         if type_ is None or type_ is py_object_type and self.type_according_to_pxd is not None:
             # Use an overridden type from the pxd if available.
             # If the type is resolved to something else, and contradicts
@@ -1603,6 +1619,9 @@ class CVarDefNode(StatNode):
                 name_declarator, type = declarator.analyse(
                     base_type, env, directive_locals=self.directive_locals, visibility=visibility, in_pxd=self.in_pxd)
             else:
+                if (base_type.is_memoryviewslice and env.is_c_class_scope and
+                        isinstance(declarator, CQualifierDeclaratorNode) and declarator.is_restrict):
+                    warning(self.pos, "Restrict qualifier of memoryview type is ignored in class attribute type", level=2)
                 name_declarator, type = declarator.analyse(
                     base_type, env, visibility=visibility, in_pxd=self.in_pxd)
             if not type.is_complete():
@@ -2138,6 +2157,7 @@ class FuncDefNode(StatNode, BlockNode):
             self.py_func.generate_function_header(
                 code, with_pymethdef=with_pymethdef, proto_only=True)
         self.generate_function_header(code, with_pymethdef=with_pymethdef)
+        self.generate_restrict_arg_copies(lenv, code)
         # ----- Local variable declarations
         # Find function scope
         cenv = env
@@ -2584,6 +2604,32 @@ class FuncDefNode(StatNode, BlockNode):
             self.py_func.generate_function_definitions(env, code)
         self.generate_wrapper_functions(code)
 
+    def restrict_arg_entries(self, lenv):
+        # Argument entries whose C parameter is the restrict slice struct.
+        return []
+
+    @staticmethod
+    def restrict_param_cname(entry):
+        cname = entry.original_cname if entry.in_closure else entry.cname
+        if cname.startswith(Naming.pyrex_prefix):
+            cname = cname[len(Naming.pyrex_prefix):]
+        return Naming.restrict_arg_prefix + cname
+
+    def generate_restrict_arg_copies(self, lenv, code):
+        # Copy the restrict slice parameter into a regular slice local.  The data pointer
+        # keeps its 'restrict' provenance, so the rest of the code generation is unchanged.
+        for entry in self.restrict_arg_entries(lenv):
+            cname = entry.original_cname if entry.in_closure else entry.cname
+            param_cname = self.restrict_param_cname(entry)
+            unused = "" if entry.cf_used else "CYTHON_UNUSED "
+            code.putln(f"{unused}{Naming.memviewslice_cname} {cname} = "
+                       f"__Pyx_memslice_from_restrict({param_cname});")
+            # C compilers keep the 'restrict' information reliably (also after inlining at -O2)
+            # only for direct uses of the parameter, so element access and slicing read the
+            # data pointer from it - unless the argument gets reassigned.
+            if not (entry.in_closure or entry.from_closure or entry.cf_is_reassigned):
+                entry.memview_restrict_data = f"{param_cname}.data"
+
     def declare_argument(self, env, arg):
         if arg.type.is_void:
             error(arg.pos, "Invalid use of 'void'")
@@ -3000,8 +3046,11 @@ class CFuncDefNode(FuncDefNode):
         arg_decls = []
         type = self.type
         for arg in type.args[:len(type.args)-type.optional_arg_count]:
-            arg_decl = arg.declaration_code()
             entry = scope.lookup(arg.name)
+            if arg.is_restrict_memview():
+                arg_decl = arg.declaration_code(cname=self.restrict_param_cname(entry))
+            else:
+                arg_decl = arg.declaration_code()
             if not entry.cf_used:
                 arg_decl = 'CYTHON_UNUSED %s' % arg_decl
             arg_decls.append(arg_decl)
@@ -3045,6 +3094,14 @@ class CFuncDefNode(FuncDefNode):
                 code.globalstate.parts['module_declarations'].putln("#endif")
         code.putln("%s%s%s {" % (storage_class, modifiers, header))
         code.globalstate.use_entry_utility_code(self.entry)
+
+    def restrict_arg_entries(self, lenv):
+        type = self.type
+        return [
+            lenv.lookup(arg.name)
+            for arg in type.args[:len(type.args)-type.optional_arg_count]
+            if arg.is_restrict_memview()
+        ]
 
     def generate_argument_declarations(self, env, code):
         scope = self.local_scope
@@ -3704,6 +3761,9 @@ class DefNode(FuncDefNode):
             self.py_wrapper.generate_function_definitions(env, code)
         FuncDefNode.generate_function_definitions(self, env, code)
 
+    def restrict_arg_entries(self, lenv):
+        return [arg.entry for arg in self.args if arg.is_restrict and arg.entry.type.is_memoryviewslice]
+
     def generate_function_header(self, code, with_pymethdef, proto_only=0):
         if proto_only:
             if self.py_wrapper_required:
@@ -3723,9 +3783,12 @@ class DefNode(FuncDefNode):
                 cname = entry.original_cname
             else:
                 cname = entry.cname
-            decl = entry.type.declaration_code(cname)
-            if not entry.cf_used:
-                decl = 'CYTHON_UNUSED ' + decl
+            if getattr(arg, 'is_restrict', False) and entry.type.is_memoryviewslice:
+                decl = f"{Naming.memviewslice_restrict_cname} {self.restrict_param_cname(entry)}"
+            else:
+                decl = entry.type.declaration_code(cname)
+                if not entry.cf_used:
+                    decl = 'CYTHON_UNUSED ' + decl
             return decl
 
         for arg in self.args:
@@ -3873,6 +3936,8 @@ class DefNodeWrapper(FuncDefNode):
                                      arg.type.is_struct or
                                      arg.type.is_complex):
                 args.append(arg.type.cast_code(arg.entry.cname))
+            elif arg.is_restrict and arg.type.is_memoryviewslice:
+                args.append(f"__Pyx_memslice_to_restrict({arg.entry.cname})")
             else:
                 args.append(arg.entry.cname)
         if self.star_arg:
