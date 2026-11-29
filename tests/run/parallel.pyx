@@ -11,15 +11,16 @@ openmp.omp_set_nested(1)
 cdef extern from *:
     """
     #if (defined(__has_feature) && __has_feature(thread_sanitizer)) || defined(__SANITIZE_THREAD__)
-    #define IS_THREAD_SANITIZED() 1
+    #define IS_THREAD_SANITIZED 1
     #else
-    #define IS_THREAD_SANITIZED() 0
-    #endif 
+    #define IS_THREAD_SANITIZED 0
+    #endif
     """
-    bint IS_THREAD_SANITIZED()
+    enum:
+        IS_THREAD_SANITIZED
 
 def disable_in_tsan(why):
-    if IS_THREAD_SANITIZED():
+    if IS_THREAD_SANITIZED:
         return lambda f: None
     else:
         return lambda f: f
