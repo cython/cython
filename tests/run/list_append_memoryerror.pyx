@@ -12,6 +12,10 @@
 ...         build(holder)
 ...     except MemoryError:
 ...         pass
+...     else:
+...         # If this starts failing, Cython has probably become clever at pre-allocating list comprehensions.
+...         # Maybe change the test to an opaque generator with size unknown to Cython?
+...         assert False, "MemoryError not raised"
 ...     finally:
 ...         set_fail_append(False)
 ...     return before - sys.getrefcount(holder.item)
