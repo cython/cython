@@ -9573,29 +9573,28 @@ class CriticalSectionStatNode(TryFinallyStatNode):
         # these temps.  Like WithStatNode's "exit_var", they are not managed temps, because
         # "return" releases those before the finally clause runs.
         self.held_temps = []
-        held_mutex_args = []
-        unheld_args = []
         if self.is_pymutex_critical_section:
             args = [ f"{'' if arg.type.is_ptr else '&'}{arg.result()}" for arg in self.args ]
+            args_to_dispose = self.args
             for arg in self.args:
                 owner = lock_owner(arg)
                 if owner is None:
-                    unheld_args.append(arg)
                     continue
                 temp = code.funcstate.allocate_temp(py_object_type, manage_ref=False)
                 code.putln(f"{temp} = {owner.py_result()};")
                 code.put_incref(temp, py_object_type)
                 self.held_temps.append(temp)
-                held_mutex_args.append(arg)
         else:
             from .UtilNodes import ResultRefNode
             args = []
+            args_to_dispose = []
             for arg in self.args:
                 if isinstance(arg, ResultRefNode):
-                    # The temp of an enclosing LetNode (as in the loops that Optimize
-                    # generates), which outlives the critical section.
+                    # The temp of an enclosing LetNode, as in the loops over bytearrays that
+                    # Optimize generates.  It outlives the critical section, and moving its
+                    # reference like below would clear it.
                     args.append(f"(PyObject*){arg.result()}")
-                    unheld_args.append(arg)
+                    args_to_dispose.append(arg)
                     continue
                 temp = code.funcstate.allocate_temp(py_object_type, manage_ref=False)
                 arg.make_owned_reference(code)
@@ -9607,15 +9606,13 @@ class CriticalSectionStatNode(TryFinallyStatNode):
         code.putln(
             f"__Pyx_PyCriticalSection{self.length_tag}_Begin{mutex}(&{variable}, {', '.join(args)});"
         )
-        for arg in held_mutex_args:
+        # Here rather than after the try-finally statement, which "break" and "continue" skip.
+        for arg in args_to_dispose:
             arg.generate_disposal_code(code)
             arg.free_temps(code)
 
         TryFinallyStatNode.generate_execution_code(self, code)
 
-        for arg in unheld_args:
-            arg.generate_disposal_code(code)
-            arg.free_temps(code)
         for temp in self.held_temps:
             code.funcstate.release_temp(temp)
 
@@ -9719,17 +9716,15 @@ class CythonLockStatNode(TryFinallyStatNode):
             self.owner_temp = code.funcstate.allocate_temp(py_object_type, manage_ref=False)
             code.putln(f"{self.owner_temp} = {owner.py_result()};")
             code.put_incref(self.owner_temp, py_object_type)
-            self.arg.generate_disposal_code(code)
-            self.arg.free_temps(code)
+        # Here rather than after the try-finally statement, which "break" and "continue" skip.
+        self.arg.generate_disposal_code(code)
+        self.arg.free_temps(code)
 
         code.putln(f"__Pyx_Locks_{self.arg.type.cname_part}_Lock{gil_str}(*{temp_name});")
 
         TryFinallyStatNode.generate_execution_code(self, code)
 
-        if owner is None:
-            self.arg.generate_disposal_code(code)
-            self.arg.free_temps(code)
-        else:
+        if self.owner_temp:
             code.funcstate.release_temp(self.owner_temp)
         self.lock_temp.release(code)
 

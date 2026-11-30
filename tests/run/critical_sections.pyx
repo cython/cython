@@ -256,12 +256,14 @@ def test_critical_section_mutexes(n_loops):
 
 # The tests below check that critical sections keep the objects that they lock, or that
 # contain their pymutexes, alive until they end, and release them then, on every way
-# out of the block.  They rely on reference counting.
+# out of the block.  The release log relies on reference counting, so on PyPy and
+# GraalPy they only check that the code runs.
 
-def skip_on_pypy_and_graalpy(f):
+def skip_release_log_on_pypy_and_graalpy(f):
     import platform
-    if platform.python_implementation() not in ("PyPy", "GraalVM"):
-        return f
+    if platform.python_implementation() in ("PyPy", "GraalVM"):
+        f.__doc__ = f.__doc__.split(">>> release_log")[0]
+    return f
 
 cdef extern from *:
     """
@@ -288,7 +290,7 @@ cdef class LoggedRelease:
         locked = test_object_is_locked(self) or self.lock.locked()
         release_log.append("released while locked" if locked else "released")
 
-@skip_on_pypy_and_graalpy
+@skip_release_log_on_pypy_and_graalpy
 def break_from_critical_section():
     """
     >>> break_from_critical_section()
@@ -301,7 +303,7 @@ def break_from_critical_section():
             break
     release_log.append("after loop")
 
-@skip_on_pypy_and_graalpy
+@skip_release_log_on_pypy_and_graalpy
 def continue_in_critical_section():
     """
     >>> continue_in_critical_section()
@@ -313,7 +315,7 @@ def continue_in_critical_section():
         with cython.critical_section(LoggedRelease()):
             continue
 
-@skip_on_pypy_and_graalpy
+@skip_release_log_on_pypy_and_graalpy
 def return_from_critical_section():
     """
     >>> return_from_critical_section()
@@ -324,7 +326,7 @@ def return_from_critical_section():
     with cython.critical_section(LoggedRelease()):
         return
 
-@skip_on_pypy_and_graalpy
+@skip_release_log_on_pypy_and_graalpy
 def return_from_critical_section_on_two_objects():
     """
     >>> return_from_critical_section_on_two_objects()
@@ -335,7 +337,7 @@ def return_from_critical_section_on_two_objects():
     with cython.critical_section(LoggedRelease(), LoggedRelease()):
         return
 
-@skip_on_pypy_and_graalpy
+@skip_release_log_on_pypy_and_graalpy
 def raise_from_critical_section():
     """
     >>> raise_from_critical_section()
@@ -348,7 +350,7 @@ def raise_from_critical_section():
     with cython.critical_section(LoggedRelease()):
         raise ValueError
 
-@skip_on_pypy_and_graalpy
+@skip_release_log_on_pypy_and_graalpy
 def break_from_critical_section_on_mutex():
     """
     >>> break_from_critical_section_on_mutex()
@@ -361,7 +363,7 @@ def break_from_critical_section_on_mutex():
             break
     release_log.append("after loop")
 
-@skip_on_pypy_and_graalpy
+@skip_release_log_on_pypy_and_graalpy
 def return_from_critical_section_on_mutex():
     """
     >>> return_from_critical_section_on_mutex()
@@ -371,3 +373,25 @@ def return_from_critical_section_on_mutex():
     release_log.clear()
     with cython.critical_section(LoggedRelease().lock):
         return
+
+# The expression for a mutex can hold references that the critical section doesn't need
+# (here an argument of the call that returns the mutex).  They must be released on every
+# way out of the block too.
+
+cdef cython.pymutex first_mutex, second_mutex
+
+cdef cython.pymutex* select_mutex(use_first, cython.pymutex *first, cython.pymutex *second) noexcept:
+    return first if use_first else second
+
+@skip_release_log_on_pypy_and_graalpy
+def break_from_critical_section_on_selected_mutex():
+    """
+    >>> break_from_critical_section_on_selected_mutex()
+    >>> release_log
+    ['released', 'after loop']
+    """
+    release_log.clear()
+    while True:
+        with cython.critical_section(select_mutex(LoggedRelease(), &first_mutex, &second_mutex)):
+            break
+    release_log.append("after loop")
