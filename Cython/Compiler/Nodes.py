@@ -2663,7 +2663,7 @@ class FuncDefNode(StatNode, BlockNode):
         }
 
         for e in all_restrict - generated_restrict:
-            # FIXME: Write a test for this.
+            # FIXME: Write a test for closure.
             warning(e.pos,
                     "Variable with restrict qualifier reassigned inside the function, or used inside a closure is ignored",
                     level=1)

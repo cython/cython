@@ -98,17 +98,19 @@ def test_recursion():
     return recursive_sum(a, 4)
 
 
-def reassigned(double[::1] restrict a, double[::1] b):
-    """
-    Reassigned arguments are not hoisted, their data pointer changes.
-
-    >>> reassigned(array('d', [1.0]), array('d', [5.0]))
-    (1.0, 5.0)
-    """
+cdef reassigned(double[::1] restrict a, double[::1] b):  # warning: variable reassigned
     first = a[0]
     a = b
     return first, a[0]
 
+def test_reassigned():
+    """
+    Reassigned arguments are not hoisted, their data pointer changes.
+
+    >>> test_reassigned()
+    (1.0, 5.0)
+    """
+    return reassigned(array('d', [1.0]), array('d', [5.0]))
 
 def closure(double[::1] restrict a):
     """
@@ -247,11 +249,12 @@ def none_argument(double[::1] restrict a=None):
     return a[0]
 
 _WARNINGS = """
-206:4: Restrict qualifier of memoryview type is ignored in class attribute type
-234:18: Restrict qualifier of memoryview type is ignored in local variable type
-235:18: Restrict qualifier of memoryview type is ignored in local variable type
+101:16: Variable with restrict qualifier reassigned inside the function, or used inside a closure is ignored
+208:4: Restrict qualifier of memoryview type is ignored in class attribute type
+236:18: Restrict qualifier of memoryview type is ignored in local variable type
+237:18: Restrict qualifier of memoryview type is ignored in local variable type
 
 26:4: 'cpdef_method' redeclared
 36:4: 'cpdef_cname_method' redeclared
-172:0: 'cpdef_function' redeclared
+174:0: 'cpdef_function' redeclared
 """
