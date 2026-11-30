@@ -2169,18 +2169,12 @@ class FuncDefNode(StatNode, BlockNode):
 
         # Data pointers of memoryview arguments that are never reassigned cannot change,
         # so element accesses use a copy of the pointer (see MemoryViewSliceBufferEntry).
-        memview_data_entries = self.get_hoisted_memview_args(lenv)
-        for entry in memview_data_entries:
-            cname = entry.cname
-            if cname.startswith(Naming.pyrex_prefix):
-                cname = cname[len(Naming.pyrex_prefix):]
-            entry.memview_data_cname = Naming.memview_data_prefix + cname
-            entry.memview_data_used = False
+        restrict_entries = self.get_hoisted_memview_args(lenv)
+
         # C compilers only exploit 'restrict' on function parameters, not on local variables.
         # So for restrict memoryview arguments, the function body is generated as a
         # force-inlined function taking the data pointers as restrict parameters, called
         # by a thin wrapper with the original signature.
-        restrict_entries = [entry for entry in memview_data_entries if entry.type.is_cv_qualified and entry.type.is_restrict]
         restrict_impl_cname = None
         if restrict_entries and self.can_split_restrict_impl():
             restrict_impl_cname = self.get_restrict_impl_cname()
@@ -2193,7 +2187,6 @@ class FuncDefNode(StatNode, BlockNode):
                 code, with_pymethdef=with_pymethdef,
                 restrict_impl=(restrict_impl_cname, restrict_params, unused_cnames))
         else:
-            restrict_entries = []
             self.generate_function_header(code, with_pymethdef=with_pymethdef)
         # ----- Local variable declarations
         # Find function scope
@@ -2368,7 +2361,7 @@ class FuncDefNode(StatNode, BlockNode):
                 Buffer.put_acquire_arg_buffer(entry, code, self.pos)
 
         # ----- Initialise copies of memoryview data pointers (filled in after the body)
-        memview_data_init_code = code.insertion_point() if memview_data_entries else None
+        memview_data_init_code = code.insertion_point() if not self.can_split_restrict_impl() else None
 
         if code.funcstate.needs_refnanny:
             # if this is true there's definite some reference counting in
@@ -2388,8 +2381,8 @@ class FuncDefNode(StatNode, BlockNode):
         # -------------------------
         self.generate_function_body(env, code)
 
-        for entry in memview_data_entries:
-            if entry.memview_data_used and entry not in restrict_entries:
+        if not self.can_split_restrict_impl():
+            for entry in restrict_entries:
                 # 'restrict' on a local variable is mostly ignored by C compilers but harmless.
                 restrict = "CYTHON_RESTRICT " if entry.type.is_cv_qualified and entry.type.is_restrict else ""
                 tempvardecl_code.putln(f"char *{restrict}{entry.memview_data_cname};")
@@ -2641,7 +2634,7 @@ class FuncDefNode(StatNode, BlockNode):
 
         if restrict_impl_cname:
             self.generate_restrict_impl_wrapper(code, with_pymethdef, restrict_impl_cname, restrict_entries)
-        for entry in memview_data_entries:
+        for entry in restrict_entries:
             entry.memview_data_cname = None
             entry.memview_data_used = False
 
@@ -2657,12 +2650,32 @@ class FuncDefNode(StatNode, BlockNode):
             self.py_func.generate_function_definitions(env, code)
         self.generate_wrapper_functions(code)
 
-    def get_hoisted_memview_args(self, lenv):
-        return [
+    def get_hoisted_memview_args(self, lenv) -> list:
+        all_restrict = {
+            entry for entry in lenv.arg_entries
+            if entry.type.is_memoryviewslice and entry.type.is_cv_qualified and entry.type.is_restrict
+        }
+
+        generated_restrict = {
             entry for entry in lenv.arg_entries
             if entry.type.is_memoryviewslice and not entry.cf_is_reassigned
-            and not entry.in_closure and not entry.from_closure
-        ]
+            and not entry.in_closure and not entry.from_closure and entry.type.is_cv_qualified and entry.type.is_restrict
+        }
+
+        for e in all_restrict - generated_restrict:
+            # FIXME: Write a test for this.
+            warning(e.pos,
+                    "Variable with restrict qualifier reassigned inside the function, or used inside a closure is ignored",
+                    level=1)
+
+        for entry in generated_restrict:
+            cname = entry.cname
+            if cname.startswith(Naming.pyrex_prefix):
+                cname = cname[len(Naming.pyrex_prefix):]
+            entry.memview_data_cname = Naming.memview_data_prefix + cname
+            entry.memview_data_used = False
+
+        return list(generated_restrict)
 
     def can_split_restrict_impl(self):
         # Whether the function body can be moved into a separate inline function.

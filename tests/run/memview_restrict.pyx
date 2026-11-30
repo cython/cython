@@ -2,7 +2,6 @@
 # tag: memoryview, restrict, warnings
 # cython: test_assert_c_code_has = CYTHON_UNUSED char \*CYTHON_RESTRICT __pyx_dp_v_y
 # cython: test_assert_c_code_has = static CYTHON_FORCE_INLINE void __pyx_ri_f_16memview_restrict_saxpy\(
-# cython: test_assert_c_code_has = __pyx_dp_v_plain_arg = __pyx_v_plain_arg.data;
 # cython: test_assert_c_code_has = char \*CYTHON_RESTRICT __pyx_dp_v_va_arr;
 # cython: test_assert_c_code_has = __pyx_dp_v_va_arr = __pyx_v_va_arr.data;
 
@@ -48,15 +47,22 @@ def def_function_star_args(double[::1] restrict a, *args, **kwargs):
     return a[1], len(args), len(kwargs)
 
 
-def plain_and_restrict(double[::1] plain_arg, double[::1] restrict r):
+def plain_and_restrict(double[::1] plain_arg, double[::1] restrict r): # FIXME: here should go a warning that restrict is ignored
     """
-    A non-restrict memoryview argument uses a local pointer copy.
-
     >>> plain_and_restrict(array('d', [1.0]), array('d', [2.0]))
     3.0
     """
     return plain_arg[0] + r[0]
 
+cdef cdef_plain_and_restrict(double[::1] plain_arg, double[::1] restrict r):
+    return plain_arg[0] + r[0]
+
+def test_cdef_plain_and_restrict():
+    """
+    >>> test_cdef_plain_and_restrict()
+    3.0
+    """
+    return cdef_plain_and_restrict(array('d', [1.0]), array('d', [2.0]))
 
 cdef int strided_2d(double[:, :] restrict a, double[:, :] restrict b) except -1:
     cdef Py_ssize_t i, j
@@ -241,11 +247,11 @@ def none_argument(double[::1] restrict a=None):
     return a[0]
 
 _WARNINGS = """
-200:4: Restrict qualifier of memoryview type is ignored in class attribute type
-228:18: Restrict qualifier of memoryview type is ignored in local variable type
-229:18: Restrict qualifier of memoryview type is ignored in local variable type
+206:4: Restrict qualifier of memoryview type is ignored in class attribute type
+234:18: Restrict qualifier of memoryview type is ignored in local variable type
+235:18: Restrict qualifier of memoryview type is ignored in local variable type
 
 26:4: 'cpdef_method' redeclared
 36:4: 'cpdef_cname_method' redeclared
-166:0: 'cpdef_function' redeclared
+172:0: 'cpdef_function' redeclared
 """
