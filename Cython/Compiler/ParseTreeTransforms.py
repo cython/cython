@@ -3332,15 +3332,25 @@ class AutoCpdefFunctionDefinitions(CythonTransform):
         self.directives = node.directives
         self.imported_names = set()  # hack, see visit_FromImportStatNode()
         self.scope = node.scope
+        self.in_py_class = False
         self.visitchildren(node)
         return node
 
     def visit_DefNode(self, node):
-        if (self.scope.is_module_scope and self.directives['auto_cpdef']
+        if (not self.in_py_class and self.scope.is_module_scope
+                and self.directives['auto_cpdef']
                 and node.name not in self.imported_names
                 and node.is_cdef_func_compatible()):
             # FIXME: cpdef-ing should be done in analyse_declarations()
             node = node.as_cfunction(scope=self.scope)
+        return node
+
+    def visit_PyClassDefNode(self, node):
+        # Methods of regular Python classes cannot be turned into cpdef
+        # functions here: their "self" argument is an untyped Python object.
+        in_py_class, self.in_py_class = self.in_py_class, True
+        self.visitchildren(node)
+        self.in_py_class = in_py_class
         return node
 
     def visit_CClassDefNode(self, node, pxd_def=None):

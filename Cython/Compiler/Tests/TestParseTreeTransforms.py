@@ -1,4 +1,5 @@
 import os.path
+import tempfile
 import unittest
 
 from Cython.TestUtils import TimedTest, TransformTest
@@ -278,6 +279,41 @@ class TestAnalyseDeclarationsTransform(TimedTest):
     def test_calculate_pickle_checksums(self):
         checksums = _calculate_pickle_checksums(['member1', 'member2', 'member3'])
         assert 2 <= len(checksums) <= 3, checksums  # expecting ['0xc0af380' (MD5), '0x0c75bd4', '0xa7a7b94']
+
+
+class TestAutoCpdefFunctionDefinitions(unittest.TestCase):
+    def compile_module(self, source_code):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source_path = os.path.join(tmpdir, "module.pyx")
+            with open(source_path, "w", encoding="utf8") as source_file:
+                source_file.write(source_code)
+            options = Options.CompilationOptions(Options.default_options)
+            options.output_file = os.path.join(tmpdir, "module.c")
+            result = Main.compile_single(source_path, options, full_module_name="module")
+            self.assertEqual(result.num_errors, 0)
+            with open(options.output_file, encoding="utf8") as c_file:
+                return c_file.read()
+
+    def test_methods_of_python_classes_are_not_converted(self):
+        self.compile_module("""
+# cython: auto_cpdef=True
+
+class PlainClass:
+    def __init__(self, value: int):
+        self.value = value
+
+    def method(self, value: int):
+        return value
+""")
+
+    def test_module_level_functions_are_still_converted(self):
+        generated = self.compile_module("""
+# cython: auto_cpdef=True
+
+def module_function(value: int):
+    return value
+""")
+        self.assertIn("__pyx_f_6module_module_function", generated)
 
 
 if __name__ == "__main__":
