@@ -3763,10 +3763,35 @@ def p_c_modifiers(s: PyrexScanner) -> list:
 
 
 @cython.cfunc
+def check_c_func_definition_declarator(s: PyrexScanner, pos, base_type, declarator, in_parens: cython.bint):
+    # The declarator next to the name decides what is declared:
+    # "f(int)" and "*f(int)" are functions, "(*f)(int)", "*f" and "f[3]" are not.
+    parent = inner = None
+    node = declarator
+    while not isinstance(node, Nodes.CNameDeclaratorNode):
+        parent, inner = inner, node
+        node = node.base
+    if isinstance(inner, Nodes.CFuncDeclaratorNode):
+        return
+    # "cdef f(*args):" parses like the C declaration "f (*args)" of a pointer variable.
+    is_star_args = (
+        in_parens and isinstance(declarator, Nodes.CPtrDeclaratorNode) and
+        isinstance(base_type, Nodes.CSimpleBaseTypeNode) and
+        not base_type.is_basic_c_type and not base_type.module_path)
+    if is_star_args and inner is declarator:
+        s.error("cdef function cannot have star argument", pos=declarator.pos)
+    elif is_star_args and parent is declarator and isinstance(inner, Nodes.CPtrDeclaratorNode):
+        s.error("cdef function cannot have starstar argument", pos=declarator.pos)
+    else:
+        s.error("Suite attached to non-function declaration", pos=pos)
+
+
+@cython.cfunc
 def p_c_func_or_var_declaration(s: PyrexScanner, pos, ctx):
     cmethod_flag: cython.bint = ctx.level in ('c_class', 'c_class_pxd')
     modifiers = p_c_modifiers(s)
     base_type = p_c_base_type(s, nonempty=True, templates = ctx.templates)
+    declarator_in_parens = s.sy == '('
     declarator = p_c_declarator(s, ctx(modifiers=modifiers), cmethod_flag = cmethod_flag,
                                 assignable=True, nonempty =True)
     declarator.overridable = ctx.overridable
@@ -3789,6 +3814,7 @@ def p_c_func_or_var_declaration(s: PyrexScanner, pos, ctx):
     if s.sy == ':':
         if ctx.level not in ('module', 'c_class', 'module_pxd', 'c_class_pxd', 'cpp_class') and not ctx.templates:
             s.error("C function definition not allowed here")
+        check_c_func_definition_declarator(s, pos, base_type, declarator, declarator_in_parens)
         doc, suite = p_suite_with_docstring(s, Ctx(level='function'))
         result = Nodes.CFuncDefNode(pos,
             visibility = ctx.visibility,
