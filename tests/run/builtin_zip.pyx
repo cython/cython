@@ -1,6 +1,13 @@
 import cython
 
 
+def skip_if_no_strict(f):
+    import sys
+    if sys.version_info < (3, 10):
+        return None
+    return f
+
+
 def test_missing_type(l1, l2):
     """
     >>> test_missing_type([1], [2])
@@ -9,6 +16,7 @@ def test_missing_type(l1, l2):
     for l in zip(l1, l2):
         print(cython.typeof(l))
 
+@skip_if_no_strict
 def test_missing_type_strict(l1, l2):
     """
     # Note - "tuple[Python object,Python object] object" would also
@@ -23,6 +31,7 @@ def test_missing_type_strict(l1, l2):
     for l in zip(l1, l2, strict=True):
         print(cython.typeof(l))
 
+@skip_if_no_strict
 def test_missing_type_strict_object(l1, l2, strict):
     """
     # Note - "tuple[Python object,Python object] object" would also
@@ -40,6 +49,7 @@ def test_missing_type_strict_object(l1, l2, strict):
         print(cython.typeof(l))
 
 # Just to check that strict being an iterable itself doesn't end up in the output type 
+@skip_if_no_strict
 def test_missing_type_strict_str(l1, l2, strict: str):
     """
     # Note - "tuple[Python object,Python object] object" would also
@@ -56,6 +66,7 @@ def test_missing_type_strict_str(l1, l2, strict: str):
     for l in zip(l1, l2, strict=strict):
         print(cython.typeof(l))
 
+@skip_if_no_strict
 def test_missing_type_strict_unknown_kwds(l1, l2, kwds):
     """
     # Note - "tuple[Python object,Python object] object" would also
@@ -92,6 +103,7 @@ def test_c_type():
     for l in zip(l1, l2):
         print(cython.typeof(l))
 
+@skip_if_no_strict
 def test_c_type_strict():
     """
     >>> test_c_type_strict()
@@ -122,6 +134,7 @@ def test_str_int_type():
     for l in zip(l1, l2):
         print(cython.typeof(l))
 
+@skip_if_no_strict
 def test_str_int_type_strict():
     """
     # Note - "tuple[Python object,Python object] object" would also
@@ -174,6 +187,7 @@ def test_star():
     for l in zip(*ll):
         print(cython.typeof(l))
 
+@skip_if_no_strict
 def test_star_strict():
     """
     >>> test_star_strict()
