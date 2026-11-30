@@ -9,6 +9,69 @@ def test_missing_type(l1, l2):
     for l in zip(l1, l2):
         print(cython.typeof(l))
 
+def test_missing_type_strict(l1, l2):
+    """
+    # Note - "tuple[Python object,Python object] object" would also
+    # be acceptable but we don't currently infer that.
+    >>> test_missing_type_strict([1], [2])
+    Python object
+    >>> test_missing_type_strict([1], [])  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+        ...
+    ValueError: ...
+    """
+    for l in zip(l1, l2, strict=True):
+        print(cython.typeof(l))
+
+def test_missing_type_strict_object(l1, l2, strict):
+    """
+    # Note - "tuple[Python object,Python object] object" would also
+    # be acceptable but we don't currently infer that.
+    >>> test_missing_type_strict_object([1], [2], True)
+    Python object
+    >>> test_missing_type_strict_object([1], [2, 3], False)
+    Python object
+    >>> test_missing_type_strict_object([1], [], True)  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+        ...
+    ValueError: ...
+    """
+    for l in zip(l1, l2, strict=strict):
+        print(cython.typeof(l))
+
+# Just to check that strict being an iterable itself doesn't end up in the output type 
+def test_missing_type_strict_str(l1, l2, strict: str):
+    """
+    # Note - "tuple[Python object,Python object] object" would also
+    # be acceptable but we don't currently infer that.
+    >>> test_missing_type_strict_str([1], [2], "yes")
+    Python object
+    >>> test_missing_type_strict_str([1], [2, 3], "")
+    Python object
+    >>> test_missing_type_strict_str([1], [], "yes")  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+        ...
+    ValueError: ...
+    """
+    for l in zip(l1, l2, strict=strict):
+        print(cython.typeof(l))
+
+def test_missing_type_strict_unknown_kwds(l1, l2, kwds):
+    """
+    # Note - "tuple[Python object,Python object] object" would also
+    # be acceptable but we don't currently infer that.
+    >>> test_missing_type_strict_unknown_kwds([1], [2], {'strict': True})
+    Python object
+    >>> test_missing_type_strict_unknown_kwds([1], [2, 3], {'strict': False})
+    Python object
+    >>> test_missing_type_strict_unknown_kwds([1], [], {'strict': True})  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+        ...
+    ValueError: ...
+    """
+    for l in zip(l1, l2, **kwds):
+        print(cython.typeof(l))
+
 def test_known_missing_type(l2):
     """
     >>> test_known_missing_type([2])
@@ -29,6 +92,16 @@ def test_c_type():
     for l in zip(l1, l2):
         print(cython.typeof(l))
 
+def test_c_type_strict():
+    """
+    >>> test_c_type_strict()
+    Python object
+    """
+    l1: list[cython.int] = [1]
+    l2: list[cython.int] = [1]
+    for l in zip(l1, l2, strict=True):
+        print(cython.typeof(l))
+
 def test_str_type():
     """
     >>> test_str_type()
@@ -47,6 +120,18 @@ def test_str_int_type():
     l1: list[str] = ['a']
     l2: list[int] = [1]
     for l in zip(l1, l2):
+        print(cython.typeof(l))
+
+def test_str_int_type_strict():
+    """
+    # Note - "tuple[Python object,Python object] object" would also
+    # be acceptable but we don't currently infer that.
+    >>> test_str_int_type_strict()
+    Python object
+    """
+    l1: list[str] = ['a']
+    l2: list[int] = [1]
+    for l in zip(l1, l2, strict=True):
         print(cython.typeof(l))
 
 cdef class A:
@@ -87,4 +172,13 @@ def test_star():
     """
     ll = [[1], [2]]
     for l in zip(*ll):
+        print(cython.typeof(l))
+
+def test_star_strict():
+    """
+    >>> test_star_strict()
+    Python object
+    """
+    ll = [[1], [2]]
+    for l in zip(*ll, strict=True):
         print(cython.typeof(l))
