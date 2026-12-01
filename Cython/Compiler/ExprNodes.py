@@ -4622,7 +4622,7 @@ class IndexNode(_IndexingBaseNode):
         if base_type.is_fused:
             self.parse_indexed_fused_cdef(env)
         else:
-            self.type_indices = self.parse_index_as_types(env, specialize=True)
+            self.type_indices = self.parse_index_as_types(env)
             self.index = None  # FIXME: use a dedicated Node class instead of generic IndexNode
             if base_type.templates is None:
                 error(self.pos, "Can only parameterize template functions.")
@@ -4715,17 +4715,14 @@ class IndexNode(_IndexingBaseNode):
             return
         self.base = self.base.as_none_safe_node("'NoneType' object is not subscriptable")
 
-    def parse_index_as_types(self, env, required=True, specialize=False):
+    def parse_index_as_types(self, env, required=True):
         if isinstance(self.index, TupleNode):
             indices = self.index.args
         else:
             indices = [self.index]
         type_indices = []
         for index in indices:
-            if specialize:
-                type_indices.append(index.analyse_as_specialized_type(env))
-            else:
-                type_indices.append(index.analyse_as_type(env))
+            type_indices.append(index.analyse_as_specialized_type(env))
             if type_indices[-1] is None:
                 if required:
                     error(index.pos, "not parsable as a type")
@@ -4772,9 +4769,6 @@ class IndexNode(_IndexingBaseNode):
 
             self.is_fused_index = False
             return
-
-        for i, type in enumerate(specific_types):
-            specific_types[i] = type.specialize_fused(env)
 
         fused_types = base_type.get_fused_types()
         if len(specific_types) > len(fused_types):
