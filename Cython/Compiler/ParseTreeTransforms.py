@@ -2970,7 +2970,8 @@ class AnalyseExpressionsTransform(CythonTransform):
     def visit_ModuleNode(self, node):
         node.scope.infer_types()
         node.body = node.body.analyse_expressions(node.scope)
-        self.positions = [{node.pos}]
+        # Ordered sets (dict keys) of positions: _build_positions() sorts them by line and column only.
+        self.positions = [{node.pos: None}]
         self.visitchildren(node)
         self._build_positions(node)
         return node
@@ -2978,13 +2979,13 @@ class AnalyseExpressionsTransform(CythonTransform):
     def visit_FuncDefNode(self, node):
         node.local_scope.infer_types()
         node.body = node.body.analyse_expressions(node.local_scope)
-        self.positions[-1].add(node.pos)
+        self.positions[-1][node.pos] = None
 
         if node.is_wrapper:
             # Share positions between function and Python wrapper.
             local_positions = self.positions[-1]
         else:
-            local_positions = {node.pos}
+            local_positions = {node.pos: None}
         self.positions.append(local_positions)
 
         self.visitchildren(node)
@@ -3018,12 +3019,12 @@ class AnalyseExpressionsTransform(CythonTransform):
     # We mostly just do this here to avoid yet another transform traversal.
 
     def visit_ExprNode(self, node):
-        self.positions[-1].add(node.pos)
+        self.positions[-1][node.pos] = None
         self.visitchildren(node)
         return node
 
     def visit_StatNode(self, node):
-        self.positions[-1].add(node.pos)
+        self.positions[-1][node.pos] = None
         self.visitchildren(node)
         return node
 
