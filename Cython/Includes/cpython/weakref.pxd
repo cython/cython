@@ -33,9 +33,9 @@ cdef extern from *:
     # - On error, raise an exception and return -1.
 
 cdef extern from *:
-    # Backport PyWeakref_IsDead to Python < 3.14
+    # Backport PyWeakref_IsDead to Python < 3.14 and the Limited API
     """
-    #if PY_VERSION_HEX < 0x030e0000
+    #if PY_VERSION_HEX < 0x030e0000 || CYTHON_COMPILING_IN_LIMITED_API
     static CYTHON_INLINE int __Pyx_PyWeakref_IsDead(PyObject *ref)
     {
         PyObject *obj;
@@ -47,9 +47,18 @@ cdef extern from *:
             PyErr_SetString(PyExc_TypeError, "expected a weakref");
             return -1;
         }
+    #if __PYX_LIMITED_VERSION_HEX >= 0x030d0000
+        {
+            int result = PyWeakref_GetRef(ref, &obj);
+            if (result < 0) return -1;
+            Py_XDECREF(obj);
+            return result == 0;
+        }
+    #else
         obj = PyWeakref_GetObject(ref);
         if (obj == NULL) return -1;
         return obj == Py_None;
+    #endif
     }
     #else
     #define __Pyx_PyWeakref_IsDead PyWeakref_IsDead
