@@ -782,6 +782,10 @@ class ExprNode(Node):
                 return type.specialize(env.fused_to_specific)
             except KeyError:
                 pass
+            except CannotSpecialize:
+                error(self.pos,
+                      "Type cannot be specialized since it is not a fused argument to this function")
+                return error_type
         if type and type.is_fused:
             error(self.pos, "Type is not specific")
         return type
@@ -4618,7 +4622,7 @@ class IndexNode(_IndexingBaseNode):
         if base_type.is_fused:
             self.parse_indexed_fused_cdef(env)
         else:
-            self.type_indices = self.parse_index_as_types(env)
+            self.type_indices = self.parse_index_as_types(env, specialize=True)
             self.index = None  # FIXME: use a dedicated Node class instead of generic IndexNode
             if base_type.templates is None:
                 error(self.pos, "Can only parameterize template functions.")
@@ -4711,14 +4715,17 @@ class IndexNode(_IndexingBaseNode):
             return
         self.base = self.base.as_none_safe_node("'NoneType' object is not subscriptable")
 
-    def parse_index_as_types(self, env, required=True):
+    def parse_index_as_types(self, env, required=True, specialize=False):
         if isinstance(self.index, TupleNode):
             indices = self.index.args
         else:
             indices = [self.index]
         type_indices = []
         for index in indices:
-            type_indices.append(index.analyse_as_type(env))
+            if specialize:
+                type_indices.append(index.analyse_as_specialized_type(env))
+            else:
+                type_indices.append(index.analyse_as_type(env))
             if type_indices[-1] is None:
                 if required:
                     error(index.pos, "not parsable as a type")
