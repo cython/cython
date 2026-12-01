@@ -18,7 +18,9 @@ according to the system used:
    instance, it is part of the ``build-essential`` package. Next to a
    C compiler, Cython requires the Python header files. On Ubuntu or
    Debian, the command ``sudo apt-get install build-essential python3-dev``
-   will fetch everything you need.
+   will fetch everything you need. On openSUSE, the command
+   ``sudo zypper install gcc gcc-c++ make python3-devel`` will fetch
+   everything you need.
 
  - **Mac OS X** To retrieve gcc, one option is to install Apple's
    XCode, which can be retrieved from the Mac OS X's install DVDs or

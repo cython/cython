@@ -14,6 +14,11 @@ Debian install command:
 sudo apt update && sudo apt install make texlive-formats-extra cc g++
 ```
 
+openSUSE install command:
+```shell
+sudo zypper install make texlive-latex gcc gcc-c++
+```
+
 To install from `doc-requirements.txt`, run in the root folder of the repository
 
 ```shell
