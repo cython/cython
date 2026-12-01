@@ -1238,3 +1238,55 @@ def resolve_circular_dependencies(ints: list[int]):
 
     print(typeof(i_state))
     return i_state
+
+
+class SelfReturningOperand:
+    # The operators of an arbitrary object can return any object.
+    def __and__(self, other):
+        return self
+    __rand__ = __and__
+
+    def __or__(self, other):
+        return self
+    __ror__ = __or__
+
+    def __repr__(self):
+        return "<operand>"
+
+
+@infer_types(None)
+def resolve_circular_dependencies_object(ints: list[int], i):
+    """
+    >>> resolve_circular_dependencies_object([1, 2], 4)
+    ('Python object', 'Python object', 4, 3)
+    >>> resolve_circular_dependencies_object([1, 2], SelfReturningOperand())
+    ('Python object', 'Python object', <operand>, None)
+    """
+    a: int = 0
+    s = a
+    t = a
+    for value in ints:
+        t = t & ~value
+        s = t
+        t |= i
+    try:
+        bit_length = s.bit_length()
+    except AttributeError:
+        bit_length = None
+    return typeof(s), typeof(t), s, bit_length
+
+
+def resolve_circular_dependencies_chain(values):
+    """
+    >>> resolve_circular_dependencies_chain([2, 3])
+    ('Python object', 3)
+    >>> resolve_circular_dependencies_chain([0.5, 1.5])
+    ('Python object', 1.5)
+    """
+    a = 0
+    b = 0
+    for value in values:
+        a = b + 1
+        c = a
+        b = value or c
+    return typeof(c), c
