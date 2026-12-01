@@ -410,7 +410,7 @@ dependency_after_from_regex = re.compile(
 
 
 def normalize_existing(base_path, rel_paths):
-    return normalize_existing0(os.path.dirname(base_path), tuple(set(rel_paths)))
+    return normalize_existing0(os.path.dirname(base_path), tuple(dict.fromkeys(rel_paths)))
 
 
 @cached_function
@@ -533,7 +533,7 @@ class DependencyTree:
     def included_files(self, filename):
         # This is messy because included files are textually included, resolving
         # cimports (but not includes) relative to the including file.
-        all = set()
+        all = {}  # ordered set
         for include in self.parse_dependencies(filename)[1]:
             include_path = join_path(os.path.dirname(filename), include)
             if not path_exists(include_path):
@@ -541,7 +541,7 @@ class DependencyTree:
             if include_path:
                 if '.' + os.path.sep in include_path:
                     include_path = os.path.normpath(include_path)
-                all.add(include_path)
+                all[include_path] = None
                 all.update(self.included_files(include_path))
             elif not self.quiet:
                 print("Unable to locate '%s' referenced from '%s'" % (filename, include))
@@ -552,17 +552,19 @@ class DependencyTree:
         # This is really ugly. Nested cimports are resolved with respect to the
         # includer, but includes are resolved with respect to the includee.
         cimports, includes, externs = self.parse_dependencies(filename)[:3]
-        cimports = set(cimports)
-        externs = set(externs)
-        incdirs = set()
+        # Ordered sets: the order of the cimports and include directories ends up in the
+        # order of the libraries, include directories, etc. of the extension module.
+        cimports = dict.fromkeys(cimports)
+        externs = dict.fromkeys(externs)
+        incdirs = {}
         for include in self.included_files(filename):
             included_cimports, included_externs, included_incdirs = self.cimports_externs_incdirs(include)
-            cimports.update(included_cimports)
-            externs.update(included_externs)
+            cimports.update(dict.fromkeys(included_cimports))
+            externs.update(dict.fromkeys(included_externs))
             incdirs.update(included_incdirs)
         externs, incdir = normalize_existing(filename, externs)
         if incdir:
-            incdirs.add(incdir)
+            incdirs[incdir] = None
         return tuple(cimports), externs, incdirs
 
     def cimports(self, filename):
@@ -644,7 +646,7 @@ class DependencyTree:
         if externs:
             externs = _make_relative(externs, basedir)
             if 'depends' in kwds:
-                kwds['depends'] = list(set(kwds['depends']).union(externs))
+                kwds['depends'] = list(dict.fromkeys([*kwds['depends'], *externs]))
             else:
                 kwds['depends'] = list(externs)
         # Add include_dirs to ensure that the C compiler will find the
