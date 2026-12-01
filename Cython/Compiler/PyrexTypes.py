@@ -124,10 +124,11 @@ class BaseType:
         For sorting. The sorting order should correspond to the preference of
         conversion from Python types.
 
-        Override to provide something sensible. This is only implemented so that
-        python 3 doesn't trip
+        Override to provide something sensible.  Types without an order compare
+        equal, so that sorting keeps them in their original order.  (Comparing
+        their classes by memory address made the order vary between runs.)
         """
-        return id(type(self)) < id(type(other))
+        return False
 
     def py_type_name(self):
         """
