@@ -514,11 +514,32 @@ class SimpleAssignmentTypeInferer:
             partial_assmts.update(partials)
             return partials
 
+        def reinfer_assignments(assmts):
+            for assmt in assmts:
+                assmt.infer_type()
+            changed = False
+            for assmt in assmts:
+                for node in assmt_to_names[assmt]:
+                    node_type = infer_name_node_type_partial(node)
+                    if node_type is not None and node_type != node.inferred_type:
+                        node.inferred_type = node_type
+                        changed = True
+            return changed
+
         # Infer assignments
         while True:
             if not resolve_assignments(assignments):
                 if not resolve_partial(assignments):
                     break
+
+        if partial_assmts:
+            # Circular references were inferred from only those assignments that had been
+            # inferred before them, and other assignments from these partial types.  Repeat
+            # the inference with the types of all assignments until no name changes its type.
+            resolved = [assmt for assmt in assmt_to_names
+                        if assmt in assmts_resolved and assmt.entry.type is unspecified_type]
+            while reinfer_assignments(resolved):
+                pass
 
         inferred = OrderedSet()  # Used for iteration, ordering matters.
 
