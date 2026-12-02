@@ -866,6 +866,16 @@ static CYTHON_INLINE Py_UNICODE __Pyx_PyObject_AsPy_UNICODE(PyObject* x) {
 }
 
 
+/////////////// CAnonEnumToPy.proto ///////////////
+
+// An anonymous enum entry is an integral constant. Check its sign before
+// casting so wide external constants retain their value.
+#define __Pyx_PyLong_From_AnonEnum(value) ( \
+    (value) > 0 ? {{UNSIGNED_TO_PY}}((unsigned PY_LONG_LONG)(value)) : \
+                  {{SIGNED_TO_PY}}((PY_LONG_LONG)(value)) \
+    )
+
+
 /////////////// CIntToPy.proto ///////////////
 
 static CYTHON_INLINE PyObject* {{TO_PY_FUNCTION}}({{TYPE}} value);
