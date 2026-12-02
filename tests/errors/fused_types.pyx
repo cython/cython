@@ -95,6 +95,12 @@ cdef cython.integral func_with_fused_extension(fused3 foo):
 
 func_with_fused_extension(5)
 
+cdef cython.integral fused_integral_func(cython.integral x):
+    return x
+
+cdef void index_with_other_fused_type(floating x):
+    fused_integral_func[cython.integral](1)
+
 
 _ERRORS = u"""
 11:15: fused_type does not take keyword arguments
@@ -123,4 +129,8 @@ _ERRORS = u"""
 87:16: Type cannot be specialized since it is not a fused argument to this function
 93:0: Return type is a fused type that cannot be determined from the function arguments
 96:0: Invalid use of fused types, type cannot be specialized
+102:4: Invalid use of fused types, type cannot be specialized
+102:4: Invalid use of fused types, type cannot be specialized
+102:30: Type cannot be specialized since it is not a fused argument to this function
+102:30: Type cannot be specialized since it is not a fused argument to this function
 """
