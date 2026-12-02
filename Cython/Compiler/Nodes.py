@@ -2663,7 +2663,6 @@ class FuncDefNode(StatNode, BlockNode):
         }
 
         for e in all_restrict - generated_restrict:
-            # FIXME: Write a test for closure.
             warning(e.pos,
                     "Variable with restrict qualifier reassigned inside the function, or used inside a closure is ignored",
                     level=1)
@@ -3564,6 +3563,8 @@ class DefNode(FuncDefNode):
                 name_declarator, type = \
                     arg.declarator.analyse(base_type, env)
                 arg.update_restrict_flag()
+                if not self.is_cyfunction and isinstance(arg, CArgDeclNode) and arg.is_restrict:
+                    warning(self.pos, "Restrict qualifier of memoryview type is ignored in def functions", level=2)
                 arg.name = name_declarator.name
                 arg.type = type
 

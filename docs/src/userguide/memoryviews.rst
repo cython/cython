@@ -362,11 +362,9 @@ arrays are involved, there may be no difference at all.
 
 * In ``def`` functions and methods.  Use a ``cdef`` or ``cpdef``
   function instead.
-* On local variables and extension type attributes.  Cython ignores the
-  qualifier and emits a warning.
+* On local variables and extension type attributes.
 * On arguments that are reassigned inside the function, or used inside a
-  closure (such as an inner function or a lambda).  Cython
-  accepts these declarations but does not apply the optimisation.
+  closure (such as an inner function or a lambda).
 
 Slices taken from a ``restrict`` argument inside the function (such as
 ``a[1:]``) are derived from it.  Accessing the data through both the
