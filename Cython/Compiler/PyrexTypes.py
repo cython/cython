@@ -946,7 +946,12 @@ class MemoryViewSliceType(PyrexType):
             type = node.type
 
         entry = Symtab.Entry(cname, cname, type, node.pos)
-        return MemoryView.MemoryViewSliceBufferEntry(entry)
+        # Restrict memoryview argument: read the data pointer from the restrict parameter.
+        node_entry = getattr(node, 'entry', None)
+        buf_ptr = getattr(node_entry, 'memview_restrict_data', None)
+        if buf_ptr is not None and node_entry.cname != cname:
+            buf_ptr = None
+        return MemoryView.MemoryViewSliceBufferEntry(entry, buf_ptr=buf_ptr)
 
     def conforms_to(self, dst, broadcast=False, copying=False):
         """
@@ -3901,8 +3906,11 @@ class CFuncType(CType):
                          with_calling_convention = 1):
         arg_decl_list = []
         for arg in self.args[:len(self.args)-self.optional_arg_count]:
-            arg_decl_list.append(
-                arg.type.declaration_code("", for_display, pyrex = pyrex))
+            if arg.is_restrict_memview() and not (for_display or pyrex):
+                arg_decl_list.append(Naming.memviewslice_restrict_cname)
+            else:
+                arg_decl_list.append(
+                    arg.type.declaration_code("", for_display, pyrex = pyrex))
         if self.is_overridable:
             arg_decl_list.append("int %s" % Naming.skip_dispatch_cname)
         if self.optional_arg_count:
@@ -4300,6 +4308,7 @@ class CFuncTypeArg(BaseType):
     accept_none = True
     accept_builtin_subtypes = False
     annotation = None
+    is_restrict = False  # restrict memoryview argument (passed as the restrict slice struct)
 
     subtypes = ['type']
 
@@ -4324,11 +4333,20 @@ class CFuncTypeArg(BaseType):
     def __repr__(self):
         return "%s:%s" % (self.name, repr(self.type))
 
-    def declaration_code(self, for_display = 0):
-        return self.type.declaration_code(self.cname, for_display)
+    def is_restrict_memview(self):
+        return self.is_restrict and self.type.is_memoryviewslice
+
+    def declaration_code(self, for_display = 0, cname=None):
+        if cname is None:
+            cname = self.cname
+        if self.is_restrict_memview() and not for_display:
+            return f"{Naming.memviewslice_restrict_cname} {cname}"
+        return self.type.declaration_code(cname, for_display)
 
     def specialize(self, values):
-        return CFuncTypeArg(self.name, self.type.specialize(values), self.pos, self.cname)
+        arg = CFuncTypeArg(self.name, self.type.specialize(values), self.pos, self.cname)
+        arg.is_restrict = self.is_restrict
+        return arg
 
     def is_forwarding_reference(self):
         if self.type.is_rvalue_reference:

@@ -193,6 +193,7 @@ class Entry:
     is_arg = 0
     is_local = 0
     in_closure = 0
+    memview_restrict_data = None  # C expression of the restrict data pointer of a memoryview argument
     from_closure = 0
     in_subscope = 0
     is_declared_generic = 0
