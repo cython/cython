@@ -32,6 +32,43 @@ cdef extern from *:
     # - If the reference is dead, set *pobj to NULL and return 0.
     # - On error, raise an exception and return -1.
 
+cdef extern from *:
+    # Backport PyWeakref_IsDead to Python < 3.14 and the Limited API
+    """
+    #if PY_VERSION_HEX < 0x030e0000 || CYTHON_COMPILING_IN_LIMITED_API
+    static CYTHON_INLINE int __Pyx_PyWeakref_IsDead(PyObject *ref)
+    {
+        PyObject *obj;
+        if (ref == NULL) {
+            PyErr_BadInternalCall();
+            return -1;
+        }
+        if (!PyWeakref_Check(ref)) {
+            PyErr_SetString(PyExc_TypeError, "expected a weakref");
+            return -1;
+        }
+    #if __PYX_LIMITED_VERSION_HEX >= 0x030d0000
+        {
+            int result = PyWeakref_GetRef(ref, &obj);
+            if (result < 0) return -1;
+            Py_XDECREF(obj);
+            return result == 0;
+        }
+    #else
+        obj = PyWeakref_GetObject(ref);
+        if (obj == NULL) return -1;
+        return obj == Py_None;
+    #endif
+    }
+    #else
+    #define __Pyx_PyWeakref_IsDead PyWeakref_IsDead
+    #endif
+    """
+    int PyWeakref_IsDead "__Pyx_PyWeakref_IsDead" (object ref) except -1
+    # Test if the weak reference ref is dead.
+    # - Return 1 if the reference is dead, 0 if it is alive.
+    # - If ref is not a weak reference object, raise TypeError and return -1.
+
 cdef extern from "Python.h":
 
     bint PyWeakref_Check(object ob)
