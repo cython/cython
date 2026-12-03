@@ -103,8 +103,6 @@ jobs:
               EXCLUDE="tag:threads"
             fi
             EXCLUDE="$EXCLUDE --excludefile tests/tsan_bugs.txt"
-            # TODO: Fix this. Currently our OpenMP code is producing thread sanitizer warnings.
-            EXCLUDE="$EXCLUDE -x tag:openmp"
             echo "TSAN_OPTIONS=suppressions=$TSAN_SUPPRESSIONS ignore_noninstrumented_modules=1 log_path=${{ github.workspace }}/san_log" >> $GITHUB_ENV
 
             echo "OMP_TOOL_LIBRARIES=$(realpath "$(clang -print-file-name=libarcher.so)")" >> $GITHUB_ENV
