@@ -753,7 +753,13 @@ class ExprNode(Node):
         Return a node that represents the (type) result of an indexing operation,
         e.g. for tuple unpacking or iteration.
         """
-        return IndexNode(self.pos, base=self, index=IntNode.for_size(self.pos, index))
+        if isinstance(index, int):
+            index_node = IntNode.for_size(self.pos, index)
+        else:
+            # Create something opaque with a 'ssize_t' type.
+            index_node = RawCNameExprNode(self.pos, type=PyrexTypes.c_py_ssize_t_type)
+            index_node.constant_result = index
+        return IndexNode(self.pos, base=self, index=index_node)
 
     # --------------- Type Analysis ------------------
 
@@ -6430,6 +6436,16 @@ class SimpleCallNode(CallNode):
     analysed = False
     overflowcheck = False
 
+    def infer_type(self, env):
+        inferred_type = super().infer_type(env)
+        if self.function.is_name:
+            function_name = self.function.name
+            # If lookup fails, the function should be builtin function
+            if function_name in PyrexTypes.KNOWN_PYTHON_BUILTINS and not env.lookup(function_name) and self.args:
+                return Builtin.find_return_type_of_builtin_function(
+                    self.pos, env, [arg.infer_type(env) for arg in self.args], function_name)
+        return inferred_type
+
     def compile_time_value(self, denv):
         function = self.function.compile_time_value(denv)
         args = [arg.compile_time_value(denv) for arg in self.args]
@@ -9717,15 +9733,18 @@ class ComprehensionAppendNode(Node):
                 "Invalid type for comprehension node: %s" % self.target.type)
 
         self.expr.generate_evaluation_code(code)
+        call = f"{function}({self.target.result()}, {self.expr.py_result()})"
         if steal_temp:
+            # The helper takes the reference whether or not it fails, so the
+            # temp must not be released again on the error path.
             code.put_giveref(self.expr.result(), self.expr.ctype())
-
-        code.putln(code.error_goto_if(
-            f"{function}({self.target.result()}, {self.expr.py_result()})", self.pos))
-
-        if steal_temp:
+            result = code.funcstate.allocate_temp(PyrexTypes.c_int_type, manage_ref=False)
+            code.putln(f"{result} = {call};")
             self.expr.generate_post_assignment_code(code)
+            code.putln(code.error_goto_if_neg(result, self.pos))
+            code.funcstate.release_temp(result)
         else:
+            code.putln(code.error_goto_if(call, self.pos))
             self.expr.generate_disposal_code(code)
         self.expr.free_temps(code)
 
@@ -9953,14 +9972,20 @@ class MergedSequenceNode(ExprNode):
                     can_steal_list_item = not is_set and arg.is_temp
                     if can_steal_list_item:
                         helpers.add(("ListCompAppendAndDecref", "Optimize.c"))
-                    code.put_error_if_neg(arg.pos, "%s(%s, %s)" % (
-                        "__Pyx_ListComp_AppendAndDecref" if can_steal_list_item else add_func,
-                        self.result(),
-                        arg.py_result()))
-                    if can_steal_list_item:
+                        # The helper takes the reference whether or not it
+                        # fails, so the temp must not be released again on
+                        # the error path.
                         code.put_giveref(arg.result(), arg.ctype())
+                        result = code.funcstate.allocate_temp(PyrexTypes.c_int_type, manage_ref=False)
+                        code.putln(f"{result} = __Pyx_ListComp_AppendAndDecref({self.result()}, {arg.py_result()});")
                         arg.generate_post_assignment_code(code)
+                        code.put_error_if_neg(arg.pos, result)
+                        code.funcstate.release_temp(result)
                     else:
+                        code.put_error_if_neg(arg.pos, "%s(%s, %s)" % (
+                            add_func,
+                            self.result(),
+                            arg.py_result()))
                         arg.generate_disposal_code(code)
                     arg.free_temps(code)
                 continue
