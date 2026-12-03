@@ -242,20 +242,19 @@ cdef test_local_variable_restrict():
     cdef int[::1] restrict b = array('i', [2])       # warning: restrict is ignored
     return a[0] + b[0]
 
-# cdef none_argument(double[::1] restrict a=None):
-#     if a is None:
-#         return True
-#     return a[0]
+cdef none_argument(double[::1] restrict a=None):
+    if a is None:
+        return True
+    return a[0]
 
-
-# def test_none_argument(): # FIXME
-#     """
-#     >>> test_none_argument()
-#     True
-#     1.0
-#     """
-#     print(none_argument())
-#     print(none_argument(array('d', [1.0])))
+def test_none_argument():
+    """
+    >>> test_none_argument()
+    True
+    1.0
+    """
+    print(none_argument())
+    print(none_argument(array('d', [1.0])))
 
 _WARNINGS = """
 30:0: Restrict qualifier of memoryview type is ignored in def functions

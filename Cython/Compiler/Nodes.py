@@ -2633,7 +2633,7 @@ class FuncDefNode(StatNode, BlockNode):
         code.putln("}")
 
         if restrict_impl_cname:
-            self.generate_restrict_impl_wrapper(code, with_pymethdef, restrict_impl_cname, restrict_entries)
+            self.generate_restrict_impl_wrapper(lenv, code, with_pymethdef, restrict_impl_cname, restrict_entries)
         for entry in restrict_entries:
             entry.memview_data_cname = None
             entry.memview_data_used = False
@@ -2690,9 +2690,11 @@ class FuncDefNode(StatNode, BlockNode):
         # C names of the parameters of the generated C function, in order.
         raise NotImplementedError
 
-    def generate_restrict_impl_wrapper(self, code, with_pymethdef, impl_cname, restrict_entries):
+    def generate_restrict_impl_wrapper(self, env, code, with_pymethdef, impl_cname, restrict_entries):
         code.putln("")
         self.generate_function_header(code, with_pymethdef=with_pymethdef)
+        self.generate_argument_declarations(env, code)
+        self.generate_argument_parsing_code(env, code)
         args = self.get_function_call_args() + [f"{entry.cname}.data" for entry in restrict_entries]
         call = f"{impl_cname}({', '.join(args)})"
         if self.return_type.is_void:
