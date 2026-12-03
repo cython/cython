@@ -8,8 +8,33 @@ cimport cython
 
 fake_none = object()
 
+
+def object_as_name(object):
+    """
+    >>> object_as_name('abx')
+    True
+    >>> object_as_name('abc')
+    False
+    """
+    return object.endswith("x")
+
+
+def str_as_name(str):
+    """
+    >>> str_as_name('abx')
+    True
+    >>> str_as_name('abc')
+    False
+    """
+    return str.endswith("x")
+
+
+### .startswith()
+
 @cython.test_assert_path_exists(
-    "//PythonCapiCallNode")
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_Tailmatch']",
+)
 def str_startswith(str s, sub, start=None, stop=None):
     """
     >>> str_startswith('a', 'a')
@@ -58,7 +83,116 @@ def str_startswith(str s, sub, start=None, stop=None):
 
 
 @cython.test_assert_path_exists(
-    "//PythonCapiCallNode")
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_TailmatchSingle']",
+)
+def startswith_ab_space(s: str, start=None, end=None):
+    """
+    >>> def test_startswith_ab_space(s, start, end):
+    ...     py = s.startswith('ab ', start, end)
+    ...     cy = startswith_ab_space(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_startswith_ab_space('ab cd ef', None, None)
+    True
+    >>> test_startswith_ab_space('xyz', None, None)
+    False
+    >>> test_startswith_ab_space('ab cd ef', 1, None)
+    False
+    """
+    return s.startswith('ab ', start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_TailmatchSingle']",
+)
+def startswith_cd(s: str, start=None, end=None):
+    """
+    >>> def test_startswith_cd(s, start, end):
+    ...     py = s.startswith('cd', start, end)
+    ...     cy = startswith_cd(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_startswith_cd('cd ef', None, None)
+    True
+    >>> test_startswith_cd('ab cd ef', None, None)
+    False
+    >>> test_startswith_cd('ab cd ef', 3, None)
+    True
+    """
+    return s.startswith('cd', start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_TailmatchSingle']",
+)
+def startswith_empty(s: str, start=None, end=None):
+    """
+    >>> def test_startswith_empty(s, start, end):
+    ...     py = s.startswith('', start, end)
+    ...     cy = startswith_empty(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_startswith_empty('ab cd ef', None, None)
+    True
+    >>> test_startswith_empty('', None, None)
+    True
+    >>> test_startswith_empty('ab cd ef', 3, 3)
+    True
+    """
+    return s.startswith('', start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_TailmatchTuple']",
+)
+def startswith_tuple(s: str, start=None, end=None):
+    """
+    >>> def test_startswith_tuple(s, start, end):
+    ...     py = s.startswith(('xx', 'ab'), start, end)
+    ...     cy = startswith_tuple(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_startswith_tuple('ab cd ef', None, None)
+    True
+    >>> test_startswith_tuple('xyz', None, None)
+    False
+    >>> test_startswith_tuple('xx!', 0, 2)
+    True
+    """
+    return s.startswith(('xx', 'ab'), start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_TailmatchTuple']",
+)
+def startswith_empty_tuple(s: str, start=None, end=None):
+    """
+    >>> def test_startswith_empty_tuple(s, start, end):
+    ...     py = s.startswith((), start, end)
+    ...     cy = startswith_empty_tuple(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_startswith_empty_tuple('ab cd ef', None, None)
+    False
+    >>> test_startswith_empty_tuple('', None, None)
+    False
+    >>> test_startswith_empty_tuple('ab cd ef', 0, 0)
+    False
+    """
+    return s.startswith((), start, end)
+
+
+### .endswith()
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_Tailmatch']",
+)
 def str_endswith(str s, sub, start=None, stop=None):
     """
     >>> str_endswith('a', 'a')
@@ -84,6 +218,119 @@ def str_endswith(str s, sub, start=None, stop=None):
     else:
       return s.endswith(sub, start, stop)
 
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_TailmatchSingle']",
+)
+def endswith_ef(s: str, start=None, end=None):
+    """
+    >>> def test_endswith_ef(s, start, end):
+    ...     py = s.endswith('ef', start, end)
+    ...     cy = endswith_ef(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_endswith_ef('ab cd ef', None, None)
+    True
+    >>> test_endswith_ef('xyz', None, None)
+    False
+    >>> test_endswith_ef('ab cd ef', 0, 5)
+    False
+    """
+    return s.endswith('ef', start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_TailmatchSingle']",
+)
+def endswith_cd_space(s: str, start=None, end=None):
+    """
+    >>> def test_endswith_cd_space(s, start, end):
+    ...     py = s.endswith('cd ', start, end)
+    ...     cy = endswith_cd_space(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_endswith_cd_space('ab cd ', None, None)
+    True
+    >>> test_endswith_cd_space('ab cd ef', None, None)
+    False
+    >>> test_endswith_cd_space('ab cd ef', 0, 6)
+    True
+    """
+    return s.endswith('cd ', start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_TailmatchSingle']",
+)
+def endswith_empty(s: str, start=None, end=None):
+    """
+    >>> def test_endswith_empty(s, start, end):
+    ...     py = s.endswith('', start, end)
+    ...     cy = endswith_empty(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_endswith_empty('xyz', None, None)
+    True
+    >>> test_endswith_empty('', None, None)
+    True
+    >>> test_endswith_empty('ab cd ef', 0, 0)
+    True
+    >>> test_endswith_empty(None, 0, 0)
+    Traceback (most recent call last):
+    AttributeError: 'NoneType' object has no attribute 'endswith'
+    """
+    return s.endswith('', start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_TailmatchTuple']",
+  )
+def endswith_tuple(s: str, start=None, end=None):
+    """
+    >>> def test_endswith_tuple(s, start, end):
+    ...     py = s.endswith(('xx', 'ef'), start, end)
+    ...     cy = endswith_tuple(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_endswith_tuple('ab cd ef', None, None)
+    True
+    >>> test_endswith_tuple('xyz', None, None)
+    False
+    >>> test_endswith_tuple('ab cd ef', 0, 5)
+    False
+    """
+    return s.endswith(('xx', 'ef'), start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_TailmatchTuple']",
+)
+def endswith_empty_tuple(s: str, start=None, end=None):
+    """
+    >>> def test_endswith_empty_tuple(s, start, end):
+    ...     py = s.endswith((), start, end)
+    ...     cy = endswith_empty_tuple(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_endswith_empty_tuple('ab cd ef', None, None)
+    False
+    >>> test_endswith_empty_tuple('', None, None)
+    False
+    >>> test_endswith_empty_tuple('ab cd ef', 0, 0)
+    False
+    >>> test_endswith_empty_tuple(None, 0, 0)
+    Traceback (most recent call last):
+    AttributeError: 'NoneType' object has no attribute 'endswith'
+    """
+    return s.endswith((), start, end)
+
+
+### .find()
 
 def str_find(str s, sub, start=None, stop=None):
     """
@@ -130,25 +377,7 @@ def str_find(str s, sub, start=None, stop=None):
       return s.find(sub, start, stop)
 
 
-def object_as_name(object):
-    """
-    >>> object_as_name('abx')
-    True
-    >>> object_as_name('abc')
-    False
-    """
-    return object.endswith("x")
-
-
-def str_as_name(str):
-    """
-    >>> str_as_name('abx')
-    True
-    >>> str_as_name('abc')
-    False
-    """
-    return str.endswith("x")
-
+### .join()
 
 #@cython.test_fail_if_path_exists(
 #    "//SimpleCallNode",
@@ -178,7 +407,7 @@ def literal_join(args):
     return result
 
 
-# unicode.__mod__(format, values)
+### unicode.__mod__(format, values)
 
 format1 = 'abc%sdef'
 format2 = 'abc%sdef%sghi'
