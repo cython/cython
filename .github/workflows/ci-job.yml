@@ -105,8 +105,10 @@ jobs:
 
       - name: Write extra Python versions
         if: ${{ inputs.extra_python_versions }}
+        env:
+          EXTRA_PYTHON_VERSIONS: ${{ inputs.extra_python_versions }}
         run: |
-          for py_version in ${{ inputs.extra_python_versions }}; do
+          for py_version in $EXTRA_PYTHON_VERSIONS; do
             echo $py_version >> .python-versions
           done
 
@@ -164,8 +166,10 @@ jobs:
 
       - name: Run extra versions
         if: ${{ inputs.extra_python_versions }}
+        env:
+          EXTRA_PYTHON_VERSIONS: ${{ inputs.extra_python_versions }}
         run: |
-          for py_version in ${{ inputs.extra_python_versions }}; do
+          for py_version in $EXTRA_PYTHON_VERSIONS; do
             PYTHON=python$py_version PYTHON_VERSION=$py_version NO_COMPILE_TESTS=1 NO_CYTHON_COMPILE=1 bash ./Tools/ci-run.sh
           done
 
@@ -181,6 +185,7 @@ jobs:
         if: inputs.upload_testsources && (github.base_ref == 'master' || github.base_ref == 'refs/heads/master' || github.ref == 'refs/heads/master')
         env:
           ARTEFACT_NAME: 'testsources-master-${{ inputs.os }}-${{ inputs.backend }}${{ inputs.extra_hash }}'
+          DIFF_NAME: 'gensources-${{ inputs.os }}-${{ inputs.backend }}${{ inputs.extra_hash }}.diff.gz'
         run: |
           curl -s -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2026-03-10" \
             -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
@@ -196,7 +201,7 @@ jobs:
             mkdir OLD_TEST_TMP && cd OLD_TEST_TMP || exit 1; \
             unzip -q "../${ARTEFACT_NAME}.zip" || exit 1; \
             (for dir in */; do echo "Diffing $dir ..." >&2; diff -r -udB -x "*.py*" -x "*.pxd" -x "*.html" -x "*.so" -x "__pycache__" "$dir" "../$dir" || true; done) \
-            | gzip -9c > ../gensources-${{ inputs.os }}-${{ inputs.backend }}${{ inputs.extra_hash }}.diff.gz; \
+            | gzip -9c > "../${DIFF_NAME}"; \
           else \
             echo "No archive downloaded."; \
           fi
