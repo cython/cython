@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - master
+      - 3.**.x
     paths:
       - ".github/workflows/**"
       - ".github/dependabot.yml"
