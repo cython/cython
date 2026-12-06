@@ -3557,6 +3557,17 @@ class CCodeWriter:
         self.putln(string)
         self.putln("#endif /* _OPENMP */")
 
+    def putln_openmp_atomic(self, mode):
+        # MSVC doesn't support specifying the mode (i.e. read, write, update)
+        # in atomic strings without using the llvm OpenMP runtime, which is a
+        # manual command-line argument and seems undetectable through macros.
+        # Therefore replace with omp critical.
+        self.putln("#if defined(_OPENMP) && (defined(_MSC_VER) || _OPENMP <= 200203)")
+        self.putln(f"#pragma omp critical ({Naming.pyrex_prefix}_atomic)")
+        self.putln("#elif defined(_OPENMP)")
+        self.putln(f"#pragma omp atomic {mode}")
+        self.putln("#endif /* _OPENMP */")
+
     def undef_builtin_expect(self, cond):
         """
         Redefine the macros likely() and unlikely to no-ops, depending on

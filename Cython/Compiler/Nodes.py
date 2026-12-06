@@ -10511,7 +10511,7 @@ class ParallelStatNode(StatNode, ParallelNode):
                     self.error_label_used = True
                     self.fetch_parallel_exception(code)
 
-                code.putln_openmp("#pragma omp atomic update")
+                code.putln_openmp_atomic("update")
                 code.putln("%s |= %d;" % (Naming.parallel_why, 2**i))
             code.put_goto(dont_return_label)
 
@@ -10635,8 +10635,8 @@ class ParallelStatNode(StatNode, ParallelNode):
             c.putln(f"int {Naming.parallel_why}, {Naming.parallel_why_private};")
             c.putln("%s = 0;" % Naming.parallel_why)
 
-            code.putln_openmp("#pragma omp atomic read")
-            code.putln(f"{Naming.parallel_why_private} = {Naming.parallel_why};")
+            code.putln_openmp_atomic("read")
+            code.putln(f"{{ {Naming.parallel_why_private} = {Naming.parallel_why}; }}")
             code.putln(
                 "if (%s) {" % Naming.parallel_why_private)
 
@@ -11021,7 +11021,7 @@ class ParallelRangeNode(ParallelStatNode):
 
         if self.else_clause:
             if self.breaking_label_used:
-                code.putln_openmp("#pragma omp atomic read")
+                code.putln_openmp_atomic("read")
                 code.putln(f"{Naming.parallel_why_private} = {Naming.parallel_why};")
                 code.put("if (%s < 2)" % Naming.parallel_why_private)
 
@@ -11162,7 +11162,7 @@ class ParallelRangeNode(ParallelStatNode):
         if self.breaking_label_used:
             # Put a guard around the loop body in case return, break or
             # exceptions might be used
-            guard_around_body_codepoint.putln_openmp("#pragma omp atomic read")
+            guard_around_body_codepoint.putln_openmp_atomic("read")
             guard_around_body_codepoint.putln(f"{Naming.parallel_why_private} = {Naming.parallel_why};")
             guard_around_body_codepoint.putln("if (%s < 2)" % Naming.parallel_why_private)
 
