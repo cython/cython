@@ -632,6 +632,7 @@ def test_parallel_exc_nogil_swallow():
     parallel_exc_nogil_swallow()
     print 'execute me'
 
+@skip_in_freethreading  # "Exception as e" isn't thread-safe
 def parallel_exc_replace():
     """
     >>> parallel_exc_replace()
