@@ -437,8 +437,10 @@ def get_openmp_compiler_flags(language):
     if not gcc_version:
         if sys.platform == 'win32':
             return '/openmp', ''
+        elif get_clang_version(language) and sys.platform != "darwin":
+            return '-fopenmp', '-fopenmp'
         else:
-            return None # not gcc - FIXME: do something about other compilers
+            return None # not a known compiler
 
     # gcc defines "__int128_t", assume that at least all 64 bit architectures have it
     global COMPILER_HAS_INT128
@@ -2762,9 +2764,6 @@ def main():
     parser.add_argument(
         "--shared-utility", dest="use_shared_utility", default=False, action="store_true",
         help="Compile modules with shared cython utility code")
-    parser.add_argument(
-        "--pyodide", dest="pyodide", default=False, action="store_true",
-        help="Compile and run tests in Pyodide")
     parser.add_argument('cmd_args', nargs='*')
 
     options = parser.parse_args(args)
@@ -3061,29 +3060,6 @@ def runtests(options, cmd_args, coverage=None):
         pass  # OK - not essential
     else:
         faulthandler.enable()
-
-    if options.pyodide:
-        import pyodide_build.build_env as pyodide_build_env
-        import pyodide_build.pypabuild as pyodide_pypabuild
-        from pathlib import Path
-        from distutils.sysconfig import get_config_var
-        pyodide_build_env.ensure_emscripten()
-        print("AAAAAAAAAAAAA", get_config_var("CFLAGS"))
-        pyodide_env = pyodide_pypabuild.get_build_env(
-            os.environ,
-            pkgname="dummy_pkg",
-            # These flags are telling it what comes from setuptools/distutils
-            # so that they can be substituted out. It should not include any flags
-            # important to Cython since we don't want those substituted out.
-            cflags="", #get_config_var("CFLAGS"),
-            cxxflags="", #get_config_var("CXXFLAGS"),
-            ldflags="", #get_config_var("LDFLAGS"),
-            target_install_dir="dummy_install_dir",
-            exports="").__enter__()
-        # BUILD_ENV_SCRIPTS_DIR is hopefully unused by our tests but checked by
-        # the pyodide compiler wrapper.
-        pyodide_env.setdefault('BUILD_ENV_SCRIPTS_DIR', '')
-        os.environ.update(pyodide_env)
 
     WITH_CYTHON = options.with_cython and options.with_compile
     WITH_COMPILE = options.with_compile
