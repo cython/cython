@@ -27,6 +27,18 @@ using the ``cimport`` keyword.
     Cython modules can communicate with it using a more efficient
     protocol than the Python one.
 
+.. warning::
+
+   Although ``.pxd`` files are often compared to C header files, this does
+   not imply C-level ABI stability for cimported Cython functions and classes.
+   Changing an existing public declaration can break already compiled
+   downstream modules. Recompiling the changed module does not rebuild those
+   downstream modules for you. Treat the signatures and package paths of
+   declarations used by other packages as a public binary interface, and test
+   downstream imports after changing them. See `issue #7603
+   <https://github.com/cython/cython/issues/7603>`_ for compatibility details
+   and ongoing work on more explicit ABI guidance.
+
 In our integration example, we might break it up into ``.pxd`` files like this:
 
 1.  Add a ``cmath.pxd``:
