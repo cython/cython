@@ -100,7 +100,7 @@ jobs:
             fi
             if [[ "${GITHUB_LABEL_NAME}" != "full_sanitizers" ]]; then
               # For thread sanitizer run on a much smaller list of tests
-              EXCLUDE="tag:threads"
+              EXCLUDE="$EXCLUDE tag:threads"
             fi
             EXCLUDE="$EXCLUDE --excludefile tests/tsan_bugs.txt"
             echo "TSAN_OPTIONS=suppressions=$TSAN_SUPPRESSIONS ignore_noninstrumented_modules=1 log_path=${{ github.workspace }}/san_log" >> $GITHUB_ENV
