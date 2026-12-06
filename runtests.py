@@ -769,7 +769,7 @@ class TestBuilder(object):
                  common_utility_dir, pythran_dir=None,
                  default_mode='run', stats=None,
                  add_embedded_test=False, add_cython_import=False,
-                 add_cpp_locals_extra_tests=False):
+                 add_cpp_locals_extra_tests=False, end_to_end=True):
         self.rootdir = rootdir
         self.workdir = workdir
         self.selectors = selectors
@@ -796,6 +796,7 @@ class TestBuilder(object):
         self.add_cython_import = add_cython_import
         self.capture = options.capture
         self.add_cpp_locals_extra_tests = add_cpp_locals_extra_tests
+        self.end_to_end = end_to_end
         self.shared_utility = SHARED_UTILITY_MODULE_NAME if options.use_shared_utility else None
 
     def build_suite(self):
@@ -830,6 +831,8 @@ class TestBuilder(object):
             filepath = os.path.join(path, filename)
             module, ext = os.path.splitext(filename)
             if ext not in ('.py', '.pyx', '.srctree'):
+                continue
+            if ext == ".srctree" and not self.end_to_end:
                 continue
             if filename.startswith('.'):
                 continue # certain emacs backup files
@@ -2616,6 +2619,10 @@ def main():
         action="store_false", default=True,
         help="Do not run the documentation tests in the examples directory.")
     parser.add_argument(
+        "--no-end-to-end", dest="end_to_end",
+        action="store_false", default=True,
+        help="Do not run the end to end tests (.srctree files). These are a subset of the file tests.")
+    parser.add_argument(
         "--no-code-style", dest="code_style",
         action="store_false", default=True,
         help="Do not run the code style (PEP8) checks.")
@@ -3272,7 +3279,8 @@ def runtests(options, cmd_args, coverage=None):
                                 options, options.pyregr, languages, test_bugs,
                                 options.language_level, common_utility_dir,
                                 options.pythran_dir, add_embedded_test=True, stats=stats,
-                                add_cpp_locals_extra_tests=options.use_cpp_locals)
+                                add_cpp_locals_extra_tests=options.use_cpp_locals,
+                                end_to_end=options.end_to_end)
         test_suite.addTest(filetests.build_suite())
 
     if options.examples and languages:
