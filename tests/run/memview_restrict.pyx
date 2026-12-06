@@ -1,6 +1,8 @@
 # mode: run
 # tag: memoryview, restrict, warnings
-# cython: test_assert_c_code_has = CYTHON_UNUSED char \*CYTHON_RESTRICT __pyx_dp_v_y
+# cython: test_assert_c_code_has = CYTHON_UNUSED char \*CYTHON_RESTRICT __pyx_dp_v_saxpy_y
+# cython: test_assert_c_code_has = CYTHON_UNUSED char \*CYTHON_RESTRICT __pyx_dp_v_saxpy_x
+# cython: test_assert_c_code_has = \(double const  \*\) __pyx_dp_v_saxpy_x
 # cython: test_assert_c_code_has = static CYTHON_FORCE_INLINE void __pyx_ri_f_16memview_restrict_saxpy\(
 # cython: test_assert_c_code_has = char \*CYTHON_RESTRICT __pyx_dp_v_va_arr;
 # cython: test_assert_c_code_has = __pyx_dp_v_va_arr = __pyx_v_va_arr.data;
@@ -10,10 +12,10 @@ cimport cython
 from array import array
 
 
-cdef void saxpy(const double[::1] restrict x, double[::1] restrict y, double alpha):
+cdef void saxpy(const double[::1] restrict saxpy_x, double[::1] restrict saxpy_y, double alpha):
     cdef Py_ssize_t i
-    for i in range(y.shape[0]):
-        y[i] = alpha * x[i] + y[i]
+    for i in range(saxpy_y.shape[0]):
+        saxpy_y[i] = alpha * saxpy_x[i] + saxpy_y[i]
 
 
 def test_saxpy():
@@ -257,18 +259,17 @@ def test_none_argument():
     print(none_argument(array('d', [1.0])))
 
 _WARNINGS = """
-30:0: Restrict qualifier of memoryview type is ignored in def functions
-42:0: Restrict qualifier of memoryview type is ignored in def functions
-50:0: Restrict qualifier of memoryview type is ignored in def functions
-101:16: Variable with restrict qualifier reassigned inside the function, or used inside a closure is ignored
-115:13: Variable with restrict qualifier reassigned inside the function, or used inside a closure is ignored
-213:4: Restrict qualifier of memoryview type is ignored in class attribute type
-222:4: Restrict qualifier of memoryview type is ignored in def functions
-241:18: Restrict qualifier of memoryview type is ignored in local variable type
-242:18: Restrict qualifier of memoryview type is ignored in local variable type
-
+32:0: Restrict qualifier of memoryview type is ignored in def functions
+44:0: Restrict qualifier of memoryview type is ignored in def functions
+52:0: Restrict qualifier of memoryview type is ignored in def functions
+103:16: Variable with restrict qualifier reassigned inside the function, or used inside a closure is ignored
+117:13: Variable with restrict qualifier reassigned inside the function, or used inside a closure is ignored
+215:4: Restrict qualifier of memoryview type is ignored in class attribute type
+224:4: Restrict qualifier of memoryview type is ignored in def functions
+243:18: Restrict qualifier of memoryview type is ignored in local variable type
+244:18: Restrict qualifier of memoryview type is ignored in local variable type
 
 26:4: 'cpdef_method' redeclared
 36:4: 'cpdef_cname_method' redeclared
-179:0: 'cpdef_function' redeclared
+181:0: 'cpdef_function' redeclared
 """
