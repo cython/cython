@@ -10640,7 +10640,7 @@ class ParallelStatNode(StatNode, ParallelNode):
             c.putln("%s = 0;" % Naming.parallel_why)
 
             code.putln_openmp_atomic("read")
-            code.putln(f"{{ {Naming.parallel_why_private} = {Naming.parallel_why}; }}")
+            code.putln(f"{Naming.parallel_why_private} = {Naming.parallel_why};")
             code.putln(
                 "if (%s) {" % Naming.parallel_why_private)
 
