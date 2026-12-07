@@ -364,7 +364,7 @@ arrays are involved, there may be no difference at all.
   function instead.
 * On local variables and extension type attributes.
 * On arguments that are reassigned inside the function, or used inside a
-  closure (such as an inner function or a lambda).
+  closure (such as an inner function, a generator, an async function or a lambda).
 
 Slices taken from a ``restrict`` argument inside the function (such as
 ``a[1:]``) are derived from it.  Accessing the data through both the
