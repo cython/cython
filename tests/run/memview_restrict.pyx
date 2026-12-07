@@ -235,7 +235,7 @@ cdef class Holder:
         """
         return self.scaled(self.b), self.b[0] * self.factor
 
-cdef test_local_variable_restrict():
+def test_local_variable_restrict():
     """
     >>> test_local_variable_restrict()
     3
