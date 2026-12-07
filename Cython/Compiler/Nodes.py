@@ -2189,6 +2189,7 @@ class FuncDefNode(StatNode, BlockNode):
         if restrict_entries and self.can_split_restrict_impl():
             restrict_impl_cname = self.get_restrict_impl_cname()
             restrict_params = [
+                f"char *CYTHON_RESTRICT {entry.memview_data_cname}" if entry.cf_used else
                 f"CYTHON_UNUSED char *CYTHON_RESTRICT {entry.memview_data_cname}"
                 for entry in restrict_entries]
             # The slice structs may end up being unused if only their data pointers are used.
