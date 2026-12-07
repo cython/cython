@@ -2686,17 +2686,17 @@ class FuncDefNode(StatNode, BlockNode):
 
         return list(generated_restrict)
 
-    def can_split_restrict_impl(self):
+    def can_split_restrict_impl(self) -> bool:
         # Whether the function body can be moved into a separate inline function.
         return False
 
-    def get_restrict_impl_cname(self):
+    def get_restrict_impl_cname(self) -> str:
         cname = self.get_function_cname()
         if cname.startswith(Naming.pyrex_prefix):
             cname = cname[len(Naming.pyrex_prefix):]
         return Naming.restrict_impl_prefix + cname
 
-    def get_function_call_args(self):
+    def get_function_call_args(self) -> list[str]:
         # C names of the parameters of the generated C function, in order.
         raise NotImplementedError
 
@@ -3124,14 +3124,14 @@ class CFuncDefNode(FuncDefNode):
     def needs_assignment_synthesis(self, env, code=None):
         return False
 
-    def can_split_restrict_impl(self):
-        return not (self.type.has_varargs or self.template_declaration
+    def can_split_restrict_impl(self) -> bool:
+        return not bool(self.type.has_varargs or self.template_declaration
                     or '::' in self.entry.func_cname)
 
     def get_function_cname(self):
         return self.entry.func_cname
 
-    def get_function_call_args(self):
+    def get_function_call_args(self) -> list[str]:
         # Must match the parameter list in generate_function_header().
         type = self.type
         args = [arg.cname for arg in type.args[:len(type.args)-type.optional_arg_count]]
@@ -3865,17 +3865,17 @@ class DefNode(FuncDefNode):
             self.py_wrapper.generate_function_definitions(env, code)
         FuncDefNode.generate_function_definitions(self, env, code)
 
-    def can_split_restrict_impl(self):
+    def can_split_restrict_impl(self) -> bool:
         return True
 
     def get_function_cname(self):
         return self.entry.pyfunc_cname
 
-    def _arg_cname(self, arg):
+    def _arg_cname(self, arg) -> str:
         entry = arg.entry
         return entry.original_cname if entry.in_closure else entry.cname
 
-    def get_function_call_args(self):
+    def get_function_call_args(self) -> list[str]:
         # Must match the parameter list in generate_function_header().
         args = []
         if self.entry.signature.has_dummy_arg:
