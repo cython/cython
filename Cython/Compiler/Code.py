@@ -3561,12 +3561,23 @@ class CCodeWriter:
         self.putln("#endif /* _OPENMP */")
 
     def putln_openmp_atomic(self, mode):
-        # MSVC doesn't support specifying the mode (i.e. read, write, update)
-        # in atomic strings without using the llvm OpenMP runtime, which is a
-        # manual command-line argument and seems undetectable through macros.
-        # Therefore replace with omp critical.
+        # By default MSVC uses OpenMP 2.0 style atomics where only "update"
+        # operations are supported and you don't specify the mode.
+        # For those use "flush" to get the reads and writes to work
+        # cross-thread. This won't pass sanitizers, but works and would
+        # have been the expectation when OpenMP 2.0 was released.
+        # With /openmp:llvm MSVC does support a lot more but there does not
+        # seem to be a macro to detect this.
         self.putln("#if defined(_OPENMP) && (defined(_MSC_VER) || _OPENMP <= 200203)")
-        self.putln(f"#pragma omp critical ({Naming.pyrex_prefix}_atomic)")
+        if mode == "read":
+            self.putln("#pragma omp flush")
+        elif mode == "update":
+            self.putln("#pragma omp atomic")
+        else:
+            # We don't current use "write" - that would require a flush after the
+            # atomic operation (i.e. a context manager) - or "capture" which we
+            # probably can't do correctly with MSVC/OpenMP 2.0.
+            assert False, mode
         self.putln("#elif defined(_OPENMP)")
         self.putln(f"#pragma omp atomic {mode}")
         self.putln("#endif /* _OPENMP */")
