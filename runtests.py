@@ -30,15 +30,14 @@ try:
     IS_PYPY = platform.python_implementation() == 'PyPy'
     IS_CPYTHON = platform.python_implementation() == 'CPython'
     IS_GRAAL = platform.python_implementation() == 'GraalVM'
-    # Note that Pyodide tests are compiled and run in different Python
-    IS_PYODIDE_RUNTIME = sys.platform == 'emscripten'
-    IS_PYODIDE_COMPILE_TIME = "PYODIDE_ROOT" in os.environ
+    # Note that Pyodide tests are compiled and run in different Python but the same
+    # exclusions apply to both.
+    IS_PYODIDE = sys.platform == 'emscripten' or "PYODIDE_ROOT" in os.environ
 except (ImportError, AttributeError):
     IS_CPYTHON = True
     IS_PYPY = False
     IS_GRAAL = False
-    IS_PYODIDE_RUNTIME = False
-    IS_PYODIDE_COMPILE_TIME = False
+    IS_PYODIDE = False
 
 CAN_SYMLINK = sys.platform != 'win32' and hasattr(os, 'symlink')
 
@@ -434,7 +433,7 @@ def get_openmp_compiler_flags(language):
 
     returns a two-tuple of (CFLAGS, LDFLAGS) to build the OpenMP extension
     """
-    if IS_PYODIDE_COMPILE_TIME or IS_PYODIDE_COMPILE_TIME:
+    if IS_PYODIDE:
         return None
 
     gcc_version = get_gcc_version(language)
@@ -688,7 +687,7 @@ class Heap:
 class Stats(object):
     can_count_module_sizes = (
         sys.platform == "darwin" or sys.platform == 'linux'
-        and not IS_PYODIDE_COMPILE_TIME
+        and not IS_PYODIDE
         and shutil.which('strip')
     )
 
@@ -820,7 +819,7 @@ class TestBuilder(object):
                 suite.addTest(
                     self.handle_directory(path, filename))
         if (sys.platform not in ['win32', 'darwin'] and self.add_embedded_test and not IS_GRAAL
-                and not IS_PYODIDE_COMPILE_TIME and not IS_PYODIDE_RUNTIME):
+                and not IS_PYODIDE):
             # Non-Windows makefile.
             if [1 for selector in self.selectors if selector("embedded")] \
                     and not [1 for selector in self.exclude_selectors if selector("embedded")]:
@@ -3058,7 +3057,7 @@ def setup_test_directory(options):
                 shutil.rmtree(os.path.join(WORKDIR, path), ignore_errors=True)
     os.makedirs(WORKDIR, exist_ok=True)
 
-    if IS_PYPY or IS_GRAAL or IS_PYODIDE_RUNTIME or IS_PYODIDE_COMPILE_TIME:
+    if IS_PYPY or IS_GRAAL or IS_PYODIDE:
         if options.with_refnanny:
             sys.stderr.write("Disabling refnanny in PyPy/GraalPy/Pyodide\n")
             options.with_refnanny = False
@@ -3218,7 +3217,7 @@ def runtests(options, cmd_args, coverage=None):
             ('pypy_implementation_detail_bugs.txt', IS_PYPY),
             ('graal_bugs.txt', IS_GRAAL),
             ('graal_25_0_bugs.txt', IS_GRAAL and sys.implementation.version[:2] == (25, 0)),
-            ('pyodide_bugs.txt', IS_PYODIDE_RUNTIME or IS_PYODIDE_COMPILE_TIME),
+            ('pyodide_bugs.txt', IS_PYODIDE),
             ('limited_api_bugs.txt', options.limited_api),
             ('limited_api_314_bugs.txt', options.limited_api and sys.version_info[:2] <= (3, 14)),
             ('module_state_bugs.txt',
