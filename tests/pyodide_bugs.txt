@@ -1,6 +1,14 @@
 # Recursion crash
 trashcan
 
+# Doesn't compile for templatey reasons
+cpp_stl_algo_sorted_ranges_other_ops
+cpp_stl_algo_sorted_ranges_set_ops
+cpp_stl_algo_permutation_ops
+
+# Missing standard library functions
+cpp_stl_cmath_cpp17
+
 # A lot of these have "exec" as a call to Cython which fails because
 # it involves spawning a new process. TODO - find a more selective
 # way to handle them.

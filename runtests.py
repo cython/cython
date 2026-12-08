@@ -434,6 +434,9 @@ def get_openmp_compiler_flags(language):
 
     returns a two-tuple of (CFLAGS, LDFLAGS) to build the OpenMP extension
     """
+    if IS_PYODIDE_COMPILE_TIME or IS_PYODIDE_COMPILE_TIME:
+        return None
+
     gcc_version = get_gcc_version(language)
 
     if not gcc_version:
@@ -816,7 +819,8 @@ class TestBuilder(object):
                     continue
                 suite.addTest(
                     self.handle_directory(path, filename))
-        if (sys.platform not in ['win32', 'darwin'] and self.add_embedded_test and not IS_GRAAL):
+        if (sys.platform not in ['win32', 'darwin'] and self.add_embedded_test and not IS_GRAAL
+                and not IS_PYODIDE_COMPILE_TIME and not IS_PYODIDE_RUNTIME):
             # Non-Windows makefile.
             if [1 for selector in self.selectors if selector("embedded")] \
                     and not [1 for selector in self.exclude_selectors if selector("embedded")]:
