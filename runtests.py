@@ -2823,7 +2823,7 @@ def main():
 
     coverage = None
     if options.coverage or options.coverage_formats:
-        if not ("cython" in options.stages and "c" in options.stages):
+        if "cython" not in options.stages:
             options.coverage = False
             options.coverage_formats = []
         elif options.shard_num == -1:
@@ -3104,7 +3104,7 @@ def runtests(options, cmd_args, coverage=None):
     ROOTDIR = os.path.abspath(options.root_dir)
     WORKDIR = os.path.abspath(options.work_dir)
 
-    if "cython" in options.stages and "c" in options.stages:
+    if "cython" in options.stages:
         configure_cython(options)
 
     xml_output_dir = options.xml_output_dir
