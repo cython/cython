@@ -1,0 +1,7 @@
+# Recursion crash
+trashcan
+
+# A lot of these have "exec" as a call to Cython which fails because
+# it involves spawning a new process. TODO - find a more selective
+# way to handle them.
+run[.]test_
