@@ -473,3 +473,48 @@ def test_yield_from_case_if(x):
             print(f"A {out}")
         case _:
             print("B")
+
+
+def assignment_in_block_seq(v):
+    """
+    >>> assignment_in_block_seq([1, 2])
+    'pair'
+    >>> assignment_in_block_seq([1, 2, 3])
+    'other'
+    """
+    match v:
+        case [a, b]:
+            r = "pair"
+        case _:
+            r = "other"
+    return r
+
+
+def assignment_in_block_cls(v):
+    """
+    >>> assignment_in_block_cls('abc')
+    'str'
+    >>> assignment_in_block_cls(None)
+    'other'
+    """
+    match v:
+        case str():
+            r = "str"
+        case _:
+            r = "other"
+    return r
+
+
+def def_assignment_in_block_mapping(v):
+    """
+    >>> def_assignment_in_block_mapping({"k": 5})
+    'has k'
+    >>> def_assignment_in_block_mapping({"j": 5})
+    'other'
+    """
+    match v:
+        case {"k": x}:
+            r = "has k"
+        case _:
+            r = "other"
+    return r
