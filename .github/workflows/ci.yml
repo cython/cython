@@ -84,7 +84,7 @@ jobs:
 
       - name: Run tests
         run: |
-          pip install pyodide-build setuptools
+          pip install pyodide-build setuptools numpy
           python run_pyodide_tests.py -j8 -vv
 
   ci-success:

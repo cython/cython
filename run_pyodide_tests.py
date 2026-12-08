@@ -10,6 +10,9 @@ EXCLUSION_ARGS = [
     "-x", "tag:threads"
 ]
 
+def print_stderr(*args, **kwds):
+    print(*args, **kwds, file=sys.stderr)
+
 def run_compilation_step(runtests_args):
     import pyodide_build.build_env as pyodide_build_env
     import pyodide_build.pypabuild as pyodide_pypabuild
@@ -17,11 +20,11 @@ def run_compilation_step(runtests_args):
 
     # STEP 1:
     # First we build all the tests for Pyodide using our regular Python
-    print()
-    print("--------------------")
-    print("Building for pyodide")
-    print("--------------------")
-    print()
+    print_stderr()
+    print_stderr("--------------------")
+    print_stderr("Building for pyodide")
+    print_stderr("--------------------")
+    print_stderr()
 
     pyodide_build_env.ensure_emscripten()
     pyodide_env = pyodide_pypabuild.get_build_env(
@@ -84,11 +87,11 @@ def _run_in_pyodide_python(venv_path, args):
 def set_up_pyodide_venv(runtests_args):
     # Step 2:
     # We set up pyodide
-    print()
-    print("-------------------------")
-    print("Creating for pyodide venv")
-    print("-------------------------")
-    print()
+    print_stderr()
+    print_stderr("---------------------")
+    print_stderr("Creating pyodide venv")
+    print_stderr("---------------------")
+    print_stderr()
     work_dir = "TEST_TMP"
     try:
         work_dir_index = runtests_args.index('--work-dir')
@@ -107,22 +110,29 @@ def set_up_pyodide_venv(runtests_args):
     if result.returncode:
         exit(result.returncode)
 
-    _run_in_pyodide_python(env_path, ["-m", "pip", "install", "setuptools"])
+    pip_args = ["-m", "pip", "install", "setuptools"]
+    try:
+        import numpy
+    except ImportError:
+        pass
+    else:
+        pip_args.append(f"numpy=={numpy.__version__}")
+    _run_in_pyodide_python(env_path, pip_args)
     return env_path
 
 def run_run_step(runtests_args, run_venv):
     if run_venv is None:
         run_venv = set_up_pyodide_venv(runtests_args)
-    print(f"pyodide_venv path: {run_venv}")
+    print_stderr(f"pyodide_venv path: {run_venv}")
 
     # Step 3:
     # We run all the tests on the Pyodide Python (which is a
     # wrapper around "invoke node.js and call pyodide").
-    print()
-    print("------------------------")
-    print("Running tests in pyodide")
-    print("------------------------")
-    print()
+    print_stderr()
+    print_stderr("------------------------")
+    print_stderr("Running tests in pyodide")
+    print_stderr("------------------------")
+    print_stderr()
     runtests_args = _serialize_runtests_args(runtests_args)
 
     _run_in_pyodide_python(
