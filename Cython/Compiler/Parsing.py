@@ -2253,28 +2253,13 @@ def p_except_clause(s: PyrexScanner):
             exc_value = p_test(s)
         elif s.sy == ',':
             # PEP 758: "except A, B:" means "except (A, B):".
-            comma_pos = s.position()
-            more_types = []
-            trailing_comma = False
             while s.sy == ',':
                 s.next()
                 if s.sy == ':' or s.sy == 'IDENT' and s.systring == 'as':
-                    trailing_comma = True
-                    break
-                more_types.append(p_test(s))
+                    break  # trailing comma
+                exc_type.append(p_test(s))
             if s.sy == 'IDENT' and s.systring == 'as':
                 s.error("multiple exception types must be parenthesized when using 'as'")
-            if len(more_types) == 1 and not trailing_comma and not is_except_star:
-                # "except E, target:" is ambiguous with Python 2's syntax and keeps
-                # its Python 2 meaning for now.
-                warning(
-                    comma_pos,
-                    "Using a Python-2 style except clause with language_level 3. "
-                    "This will be interpreted as a list of exceptions in a future release.",
-                    2)
-                exc_value = more_types[0]
-            else:
-                exc_type.extend(more_types)
         elif s.sy == 'IDENT' and s.systring == 'as' and s.context.language_level == 2:
             s.next()
             exc_value = p_test(s)

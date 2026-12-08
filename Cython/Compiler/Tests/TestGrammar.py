@@ -142,8 +142,7 @@ INVALID_ELLIPSIS = [
 # PEP 758 (Python 3.14): "except A, B:" means "except (A, B):".
 # (code, language_level, exception types, target)
 VALID_EXCEPT_CLAUSES = [
-    # Python 2's "except E, target:" for now, with a warning.
-    ("except A, B:", 3, ['A'], 'B'),
+    ("except A, B:", 3, ['A', 'B'], None),
     ("except A, B, C:", 3, ['A', 'B', 'C'], None),
     ("except A,:", 3, ['A'], None),
     ("except A, B,:", 3, ['A', 'B'], None),
