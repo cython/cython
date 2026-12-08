@@ -62,9 +62,6 @@ try:
 except NameError:
     basestring = str
 
-WITH_CYTHON = True
-WITH_COMPILE = True
-
 try:
     # Py3.12+ doesn't have distutils any more and requires setuptools to provide it.
     import setuptools
@@ -683,6 +680,7 @@ class Heap:
 class Stats(object):
     can_count_module_sizes = (
         sys.platform == "darwin" or sys.platform == 'linux'
+        and "PYODIDE_ROOT" not in os.environ
         and shutil.which('strip')
     )
 
@@ -781,7 +779,7 @@ class TestBuilder(object):
         self.cleanup_sharedlibs = options.cleanup_sharedlibs
         self.cleanup_failures = options.cleanup_failures
         self.with_pyregr = with_pyregr
-        self.cython_only = options.cython_only
+        self.stages = options.stages
         self.abi3audit = options.abi3audit
         self.test_selector = re.compile(options.only_pattern).search if options.only_pattern else None
         self.languages = languages
@@ -856,7 +854,7 @@ class TestBuilder(object):
                 mode = 'pyregr'
 
             if ext == '.srctree':
-                if self.cython_only or not WITH_COMPILE:
+                if "run" not in self.stages:
                     # EndToEnd tests always execute arbitrary build and test code
                     continue
                 if skip_limited(tags):
@@ -890,7 +888,7 @@ class TestBuilder(object):
                 suite.addTest(test)
 
             if mode == 'run' and ext == '.py' and not filename.startswith('test_') and not (
-                    self.cython_only or self.shared_utility):
+                    "run" not in self.stages or self.shared_utility):
                 # additionally test file in real Python
                 min_py_ver = [
                     (int(pyver.group(1)), int(pyver.group(2)))
@@ -985,7 +983,7 @@ class TestBuilder(object):
                           cleanup_workdir=self.cleanup_workdir,
                           cleanup_sharedlibs=self.cleanup_sharedlibs,
                           cleanup_failures=self.cleanup_failures,
-                          cython_only=self.cython_only,
+                          stages=self.stages,
                           test_selector=self.test_selector,
                           shard_num=self.shard_num,
                           language_level=language_level or self.language_level,
@@ -1049,11 +1047,14 @@ def filter_test_suite(test_suite, selector):
     test_suite._tests[:] = filtered_tests
 
 
+all_stages = ("cython", "c", "run")
+
+
 class CythonCompileTestCase(unittest.TestCase):
     def __init__(self, test_directory, workdir, module, module_path, tags, language='c', preparse='id',
                  expect_log=(),
                  annotate=False, cleanup_workdir=True,
-                 cleanup_sharedlibs=True, cleanup_failures=True, cython_only=False, test_selector=None,
+                 cleanup_sharedlibs=True, cleanup_failures=True, stages=all_stages, test_selector=None,
                  language_level=2, warning_errors=False,
                  test_determinism=False, shard_num=0,
                  common_utility_dir=None, pythran_dir=None, stats=None, add_cython_import=False,
@@ -1072,7 +1073,7 @@ class CythonCompileTestCase(unittest.TestCase):
         self.cleanup_workdir = cleanup_workdir
         self.cleanup_sharedlibs = cleanup_sharedlibs
         self.cleanup_failures = cleanup_failures
-        self.cython_only = cython_only
+        self.stages = stages
         self.test_selector = test_selector
         self.shard_num = shard_num
         self.language_level = language_level
@@ -1089,7 +1090,7 @@ class CythonCompileTestCase(unittest.TestCase):
         unittest.TestCase.__init__(self)
 
     def shortDescription(self):
-        if not WITH_COMPILE:
+        if self.stages == ("run",):
             return self.description_name()
 
         extra_directives = ''
@@ -1167,8 +1168,8 @@ class CythonCompileTestCase(unittest.TestCase):
                     del sys.modules[name]
 
         cleanup = self.cleanup_failures or self.success
-        cleanup_c_files = WITH_CYTHON and self.cleanup_workdir and cleanup
-        cleanup_lib_files = WITH_COMPILE and self.cleanup_sharedlibs and cleanup
+        cleanup_c_files = "cython" in self.stages and self.cleanup_workdir and cleanup
+        cleanup_lib_files = "c" in self.stages and self.cleanup_sharedlibs and cleanup
         is_cygwin = sys.platform == 'cygwin'
 
         if os.path.exists(self.workdir):
@@ -1495,7 +1496,7 @@ class CythonCompileTestCase(unittest.TestCase):
 
         tostderr = sys.__stderr__.write
 
-        if WITH_CYTHON:
+        if "cython" in self.stages:
             old_stderr = sys.stderr
             try:
                 sys.stderr = ErrorWriter()
@@ -1548,7 +1549,7 @@ class CythonCompileTestCase(unittest.TestCase):
                 return None
 
         so_path = None
-        if not self.cython_only and WITH_COMPILE:
+        if "c" in self.stages:
             from Cython.Utils import captured_fd, print_bytes
             from distutils.errors import CCompilerError
             show_output = True
@@ -1586,9 +1587,9 @@ class CythonCompileTestCase(unittest.TestCase):
                             end=None, file=sys.__stderr__)
                     if stdout or stderr:
                         tostderr("\n====================================\n")
-        elif not WITH_COMPILE and self.__class__ == CythonCompileTestCase:
+        elif self.stages == ("run",) and self.__class__ == CythonCompileTestCase:
             self.skipTest("Compile-only test")
-        elif not WITH_COMPILE:
+        elif self.stages == ("run",):
             # We do want to run the doctests so we need to find an so path.
             files = glob.glob(
                 f"{module}.*{sysconfig.get_config_var('SHLIB_SUFFIX')}",
@@ -1633,8 +1634,11 @@ class CythonRunTestCase(CythonCompileTestCase):
         super().setUp()
 
     def description_name(self):
-        and_ = "and " if WITH_COMPILE else ""
-        return self.name if self.cython_only else f"{and_}running {self.name}"
+        if "run" not in self.stages:
+            return self.name
+        if "c" in self.stages:
+            return f"and running {self.name}"
+        return f"running {self.name}"
 
     def run(self, result=None):
         if result is None:
@@ -1646,7 +1650,7 @@ class CythonRunTestCase(CythonCompileTestCase):
                 self.success = False
                 ext_so_path = self.runCompileTest()
                 failures, errors, skipped = len(result.failures), len(result.errors), len(result.skipped)
-                if not self.cython_only and ext_so_path is not None:
+                if "run" in self.stages and ext_so_path is not None:
                     self.run_tests(result, ext_so_path)
                 self.runAbi3AuditTest()
                 if failures == len(result.failures) and errors == len(result.errors):
@@ -2540,9 +2544,28 @@ def flush_and_terminate(status):
     finally:
         os._exit(status)
 
+def validate_stages(stages, excluded_stages):
+    flattened_excluded_stages = []
+    if excluded_stages:
+        for es in excluded_stages:
+            if not isinstance(es, str):
+                flattened_excluded_stages.extend(es)
+            else:
+                flattened_excluded_stages.append(es)
+    if stages is None:
+        stages = all_stages
+    stages = {
+        stage for stage in stages
+        if stage not in flattened_excluded_stages
+    }
+    if "c" not in stages and "cython" in stages and "run" in stages:
+        print("Skipping the 'c' step does not make sense")
+        exit(1)
+    return tuple(stages)
+
 def main():
 
-    global DISTDIR, WITH_CYTHON, WITH_COMPILE
+    global DISTDIR
 
     # Set an environment variable to the top directory
     os.environ['CYTHON_PROJECT_DIR'] = os.path.abspath(os.path.dirname(__file__))
@@ -2572,13 +2595,18 @@ def main():
         action="store_false", default=True,
         help="enable --no-cleanup and --no-cleanup-sharedlibs for failed tests only")
     parser.add_argument(
-        "--no-cython", dest="with_cython",
-        action="store_false", default=True,
+        "--no-cython", dest="excluded_stages",
+        action="append_const", const="cython",
         help="do not run the Cython compiler, only the C compiler")
     parser.add_argument(
-        "--no-compile", dest="with_compile",
-        action="store_false", default=True,
+        "--no-compile", dest="excluded_stages",
+        action="append_const", const=("cython", "c"),
         help="do not run either Cython or the C compiler")
+    parser.add_argument(
+        "--stages", dest="stages",
+        action="extend", default=None, nargs="+",
+        choices=all_stages,
+        help="Stages of the tests to run")
     parser.add_argument(
         "--compiler", dest="compiler", default=None,
         help="C compiler type")
@@ -2631,8 +2659,8 @@ def main():
         action="store_false", default=True,
         help="Do not evaluation tree path assertions (which prevents C code generation in tests)")
     parser.add_argument(
-        "--cython-only", dest="cython_only",
-        action="store_true", default=False,
+        "--cython-only", dest="excluded_stages",
+        action="append_const", const=("c", "run"),
         help="only compile pyx to c, do not run C compiler or run the tests")
     parser.add_argument(
         "--no-refnanny", dest="with_refnanny",
@@ -2776,19 +2804,18 @@ def main():
     options = parser.parse_args(args)
     cmd_args = options.cmd_args
 
-    if options.with_cython:
+    options.stages = validate_stages(options.stages, options.excluded_stages)
+
+    if "cython" in options.stages:
         sys.path.insert(0, options.cython_dir)
 
     # requires glob with the wildcard.
     if cmd_args:
         options.code_style = False
 
-    WITH_CYTHON = options.with_cython and options.with_compile
-    WITH_COMPILE = options.with_compile
-
     coverage = None
     if options.coverage or options.coverage_formats:
-        if not WITH_CYTHON:
+        if not ("cython" in options.stages and "c" in options.stages):
             options.coverage = False
             options.coverage_formats = []
         elif options.shard_num == -1:
@@ -3014,10 +3041,8 @@ def save_coverage(coverage, options):
 
 
 def setup_test_directory(options):
-    WITH_CYTHON = options.with_cython
-    WITH_COMPILE = options.with_compile
     WORKDIR = os.path.abspath(options.work_dir)
-    if WITH_CYTHON and WITH_COMPILE:
+    if "cython" in options.stages and "c" in options.stages:
         if os.path.exists(WORKDIR):
             for path in os.listdir(WORKDIR):
                 if path in ("support", "Cy3"): continue
@@ -3057,7 +3082,7 @@ def runtests_callback(args):
 
 
 def runtests(options, cmd_args, coverage=None):
-    global WITH_CYTHON, WITH_COMPILE, WORKDIR
+    global WORKDIR
 
     # faulthandler should be able to provide a limited traceback
     # in the event of a segmentation fault. Only available on Python 3.3+
@@ -3068,12 +3093,10 @@ def runtests(options, cmd_args, coverage=None):
     else:
         faulthandler.enable()
 
-    WITH_CYTHON = options.with_cython and options.with_compile
-    WITH_COMPILE = options.with_compile
     ROOTDIR = os.path.abspath(options.root_dir)
     WORKDIR = os.path.abspath(options.work_dir)
 
-    if WITH_CYTHON:
+    if "cython" in options.stages and "c" in options.stages:
         configure_cython(options)
 
     xml_output_dir = options.xml_output_dir
@@ -3088,7 +3111,7 @@ def runtests(options, cmd_args, coverage=None):
     if options.shard_num <= 0:
         sys.stderr.write("Python %s\n" % sys.version)
         sys.stderr.write("\n")
-        if WITH_CYTHON:
+        if "cython" in options.stages:
             sys.stderr.write("Running tests against Cython %s\n" % get_version())
         else:
             sys.stderr.write("Running tests without Cython.\n")
@@ -3096,7 +3119,7 @@ def runtests(options, cmd_args, coverage=None):
     if options.for_debugging:
         options.cleanup_workdir = False
         options.cleanup_sharedlibs = False
-        if WITH_CYTHON and include_debugger:
+        if "cython" in options.stages and include_debugger:
             from Cython.Compiler.Options import default_options as compiler_default_options
             compiler_default_options['gdb_debug'] = True
             compiler_default_options['output_dir'] = os.getcwd()
@@ -3125,7 +3148,7 @@ def runtests(options, cmd_args, coverage=None):
         )
         CFLAGS.append('-Wno-unused-function')
 
-    if WITH_CYTHON:
+    if "cython" in options.stages:
         sys.stderr.write("Using Cython language level %d.\n" % options.language_level)
 
     test_bugs = False
@@ -3194,7 +3217,7 @@ def runtests(options, cmd_args, coverage=None):
             ('windows_bugs.txt', sys.platform == 'win32'),
             ('cygwin_bugs.txt', sys.platform == 'cygwin'),
             ('windows_bugs_39.txt', sys.platform == 'win32' and sys.version_info[:2] == (3, 9)),
-            ('exclude_limited_api_rerun.txt', options.limited_api and not WITH_COMPILE),
+            ('exclude_limited_api_rerun.txt', options.limited_api and options.stages != ("run",)),
         ]
 
         exclude_selectors += [
