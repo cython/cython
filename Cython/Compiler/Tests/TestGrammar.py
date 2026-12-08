@@ -12,6 +12,7 @@ import textwrap
 from ...TestUtils import CythonTest
 from .. import ExprNodes
 from ..Errors import CompileError
+from ..TreePath import find_all
 
 # Copied from CPython's test_grammar.py
 VALID_UNDERSCORE_LITERALS = [
@@ -138,6 +139,30 @@ INVALID_ELLIPSIS = [
 ]
 
 
+# PEP 758 (Python 3.14): "except A, B:" means "except (A, B):".
+# (code, language_level, exception types, target)
+VALID_EXCEPT_CLAUSES = [
+    # Python 2's "except E, target:" for now, with a warning.
+    ("except A, B:", 3, ['A'], 'B'),
+    ("except A, B, C:", 3, ['A', 'B', 'C'], None),
+    ("except A,:", 3, ['A'], None),
+    ("except A, B,:", 3, ['A', 'B'], None),
+    ("except* A, B:", 3, ['A', 'B'], None),
+    ("except* A, B, C,:", 3, ['A', 'B', 'C'], None),
+    # language_level=2 keeps Python 2's "except E, target:", which except* never allowed.
+    ("except A, e:", 2, ['A'], 'e'),
+    ("except (A, B), e:", 2, ['A', 'B'], 'e'),
+    ("except* A, B:", 2, ['A', 'B'], None),
+]
+
+INVALID_EXCEPT_CLAUSES = [
+    "except A, B as e:",
+    "except A, B, as e:",
+    "except A, as e:",
+    "except* A, B as e:",
+]
+
+
 class TestGrammar(CythonTest):
 
     def test_invalid_number_literals(self):
@@ -195,6 +220,37 @@ class TestGrammar(CythonTest):
                 assert ERR.format(line, col) in str(exc), str(exc)
             else:
                 assert False, "Invalid Cython code '%s' failed to raise an exception" % code
+
+    def _parse_except_clause(self, clause, language_level=3):
+        root = self.fragment(f'''\
+            # cython: language_level={language_level}
+            try:
+                pass
+            {clause}
+                pass
+            ''').root
+        if clause.startswith('except*'):
+            # The parser already turned the except* clause into a test of its types.
+            node, = find_all(root, '//StarExceptTestSetupNode')
+            return node.pattern, None
+        node, = find_all(root, '//ExceptClauseNode')
+        return node.pattern, node.target
+
+    def test_valid_except_clauses(self):
+        for code, language_level, exc_types, target in VALID_EXCEPT_CLAUSES:
+            with self.subTest(code=code, language_level=language_level):
+                pattern, target_node = self._parse_except_clause(code, language_level)
+                self.assertEqual([exc_type.name for exc_type in pattern], exc_types)
+                self.assertEqual(target_node.name if target_node else None, target)
+
+    def test_invalid_except_clauses(self):
+        for code in INVALID_EXCEPT_CLAUSES:
+            with self.subTest(code=code):
+                with self.assertRaises(CompileError) as cm:
+                    self._parse_except_clause(code)
+                self.assertIn(
+                    "multiple exception types must be parenthesized when using 'as'",
+                    str(cm.exception))
 
 
 if __name__ == "__main__":

@@ -102,6 +102,20 @@ def class_level_inside_function(errors: list[Exception]):
     return LocalClass
 
 
+def unparenthesized_types(errors: list[Exception]):
+    # PEP 758: "except* A, B:" means "except* (A, B):"
+    try:
+        try:
+            raise ExceptionGroup("Errors", errors)
+        except* ValueError, TypeError:
+            pass
+        except* KeyError,:
+            pass
+    except ExceptionGroup as eg:
+        return [type(e).__name__ for e in eg.exceptions]
+    return []
+
+
 class TestExceptStar(unittest.TestCase):
 
     def setUp(self):
@@ -154,6 +168,10 @@ class TestExceptStar(unittest.TestCase):
         self.assertEqual(c.value_error_msg, None)
         self.assertEqual(c.type_error_count, 0)
         self.assertEqual(c.type_error_msg, None)
+
+    def test_unparenthesized_types(self):
+        self.assertEqual(unparenthesized_types([ValueError(), TypeError(), KeyError()]), [])
+        self.assertEqual(unparenthesized_types([TypeError(), IndexError()]), ["IndexError"])
 
 
 if __name__ == '__main__':
