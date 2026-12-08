@@ -111,12 +111,6 @@ def set_up_pyodide_venv(runtests_args):
         exit(result.returncode)
 
     pip_args = ["-m", "pip", "install", "setuptools"]
-    try:
-        import numpy
-    except ImportError:
-        pass
-    else:
-        pip_args.append(f"numpy=={numpy.__version__}")
     _run_in_pyodide_python(env_path, pip_args)
     return env_path
 
