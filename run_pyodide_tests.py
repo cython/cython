@@ -4,6 +4,12 @@ from pathlib import Path
 import subprocess
 import sys
 
+EXCLUSION_ARGS = [
+    "--no-end-to-end", "--no-unit", "--no-doctest",
+    # Threads don't work at all. And we can't add tags to bugs files
+    "-x", "tag:threads"
+]
+
 def run_compilation_step(runtests_args):
     import pyodide_build.build_env as pyodide_build_env
     import pyodide_build.pypabuild as pyodide_pypabuild
@@ -35,9 +41,7 @@ def run_compilation_step(runtests_args):
             os.path.join(os.path.split(__file__)[0], "runtests.py"),
             *runtests_args,
             "--stages", "cython", "c",
-            "--no-end-to-end", "--no-unit", "--no-doctest",
-            # import-time check doesn't work
-            "--no-refnanny",
+            *EXCLUSION_ARGS,
             # We need to leave the compiled files for the second call in Pyodide-proper
             "--no-cleanup", "--no-cleanup-sharedlib"
         ],
@@ -78,6 +82,8 @@ def _run_in_pyodide_python(venv_path, args):
 
 
 def set_up_pyodide_venv(runtests_args):
+    # Step 2:
+    # We set up pyodide
     print()
     print("-------------------------")
     print("Creating for pyodide venv")
@@ -109,11 +115,15 @@ def run_run_step(runtests_args, run_venv):
         run_venv = set_up_pyodide_venv(runtests_args)
     print(f"pyodide_venv path: {run_venv}")
 
+    # Step 3:
+    # We run all the tests on the Pyodide Python (which is a
+    # wrapper around "invoke node.js and call pyodide").
     print()
     print("------------------------")
     print("Running tests in pyodide")
     print("------------------------")
     print()
+    runtests_args = _serialize_runtests_args(runtests_args)
 
     _run_in_pyodide_python(
         run_venv,
@@ -121,8 +131,7 @@ def run_run_step(runtests_args, run_venv):
             os.path.join(os.path.split(__file__)[0], "runtests.py"),
             *runtests_args,
             "--stages", "run",
-            "--no-end-to-end", "--no-unit", "--no-doctest",
-            "--no-refnanny",
+            *EXCLUSION_ARGS,
             # Can't create time stamper thread
             "--no-capture",
         ]

@@ -30,10 +30,15 @@ try:
     IS_PYPY = platform.python_implementation() == 'PyPy'
     IS_CPYTHON = platform.python_implementation() == 'CPython'
     IS_GRAAL = platform.python_implementation() == 'GraalVM'
+    # Note that Pyodide tests are compiled and run in different Python
+    IS_PYODIDE_RUNTIME = sys.platform == 'emscripten'
+    IS_PYODIDE_COMPILE_TIME = "PYODIDE_ROOT" in os.environ
 except (ImportError, AttributeError):
     IS_CPYTHON = True
     IS_PYPY = False
     IS_GRAAL = False
+    IS_PYODIDE_RUNTIME = False
+    IS_PYODIDE_COMPILE_TIME = False
 
 CAN_SYMLINK = sys.platform != 'win32' and hasattr(os, 'symlink')
 
@@ -680,7 +685,7 @@ class Heap:
 class Stats(object):
     can_count_module_sizes = (
         sys.platform == "darwin" or sys.platform == 'linux'
-        and "PYODIDE_ROOT" not in os.environ
+        and not IS_PYODIDE_COMPILE_TIME
         and shutil.which('strip')
     )
 
@@ -3049,9 +3054,9 @@ def setup_test_directory(options):
                 shutil.rmtree(os.path.join(WORKDIR, path), ignore_errors=True)
     os.makedirs(WORKDIR, exist_ok=True)
 
-    if IS_PYPY or IS_GRAAL:
+    if IS_PYPY or IS_GRAAL or IS_PYODIDE_RUNTIME or IS_PYODIDE_COMPILE_TIME:
         if options.with_refnanny:
-            sys.stderr.write("Disabling refnanny in PyPy/GraalPy\n")
+            sys.stderr.write("Disabling refnanny in PyPy/GraalPy/Pyodide\n")
             options.with_refnanny = False
 
     if options.with_refnanny:
@@ -3209,6 +3214,7 @@ def runtests(options, cmd_args, coverage=None):
             ('pypy_implementation_detail_bugs.txt', IS_PYPY),
             ('graal_bugs.txt', IS_GRAAL),
             ('graal_25_0_bugs.txt', IS_GRAAL and sys.implementation.version[:2] == (25, 0)),
+            ('pyodide_bugs.txt', IS_PYODIDE_RUNTIME or IS_PYODIDE_COMPILE_TIME),
             ('limited_api_bugs.txt', options.limited_api),
             ('limited_api_314_bugs.txt', options.limited_api and sys.version_info[:2] <= (3, 14)),
             ('module_state_bugs.txt',

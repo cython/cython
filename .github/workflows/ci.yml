@@ -434,10 +434,30 @@ jobs:
       no_cython_compile: "1"
 
 
+  ci-on-pyodide:
+    runs-on: ubuntu-latest
+    needs: [ci-early-success, file-changes]
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.file-changes.outputs.ci-changes == 'true' || github.ref_type == 'tag' }}
+
+    # TODO: specifying CFLAGS currently seems to break pyodide's magically applied CFLAGS
+    #env:
+    #  CFLAGS: "-O0 -g"
+
+    steps:
+      - name: Setup python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.14
+
+      - name: Run tests
+        run: |
+          pip install pyodide-build
+          python run_pyodide_tests.py -j8
+
   ci-success:
     # ci-arm64 excluded from ci-success due to https://developercommunity.microsoft.com/t/MSVC-ARM64-linkexe-hangs-building-Cytho/11167595
     # on Windows. Re-add when that's fixed.
-    needs: [file-changes, ci-early-success, ci-all, ci-32bit, ci-typespecs, ci-sharedmodule, ci-module-state, ci-compileall, ci-stdc, ci-lapi, ci-noncpython]
+    needs: [file-changes, ci-early-success, ci-all, ci-32bit, ci-typespecs, ci-sharedmodule, ci-module-state, ci-compileall, ci-stdc, ci-lapi, ci-noncpython, ci-on-pyodide]
     if: ${{ !cancelled() }}
     env:
       FAIL: ${{ case(contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'), 1, 0) }}
