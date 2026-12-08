@@ -1,5 +1,0 @@
-# Bugs that cause hard crashes or hangs that we certainly don't
-# want to run because it will break the testsuite.
-#
-# Currently empty: as of PyPy 3.12 nothing in the test suite brings the
-# interpreter down any more.  Tests that only fail belong in pypy_bugs.txt.
