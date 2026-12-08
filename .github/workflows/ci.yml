@@ -85,7 +85,7 @@ jobs:
       - name: Run tests
         run: |
           pip install pyodide-build setuptools
-          python run_pyodide_tests.py -j8
+          python run_pyodide_tests.py -j8 -vv
 
   ci-success:
     # ci-arm64 excluded from ci-success due to https://developercommunity.microsoft.com/t/MSVC-ARM64-linkexe-hangs-building-Cytho/11167595
