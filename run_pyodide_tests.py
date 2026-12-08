@@ -101,7 +101,7 @@ def set_up_pyodide_venv(runtests_args):
                 work_dir = arg.split("=", 1)[1]
                 break
     else:
-        work_dir = runtests_args[work_dir_index+1]       
+        work_dir = runtests_args[work_dir_index+1]
 
     env_path = os.path.join(work_dir, ".pyodide_venv")
     result = subprocess.run(
@@ -168,7 +168,7 @@ def main():
     pyodide_tests_args, runtests_args = filter_args(sys.argv)
 
     options = parser.parse_args(pyodide_tests_args)
-    
+
     if not options.run_only:
         run_compilation_step(runtests_args)
     if not options.compilation_only:
