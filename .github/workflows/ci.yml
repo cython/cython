@@ -27,7 +27,6 @@ env:
 jobs:
   file-changes:
     runs-on: ubuntu-latest
-    if: ${{ github.event_name != 'workflow_dispatch' && github.ref_type != 'tag' }}
     permissions:
       pull-requests: read
     outputs:
@@ -46,6 +45,7 @@ jobs:
       if: ${{ github.event_name == 'push' }}
     - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d  # v4.0.3
       id: filter
+      if: ${{ github.event_name != 'workflow_dispatch' && github.ref_type != 'tag' }}
       with:
         base: ${{ github.ref }}
         filters: |
