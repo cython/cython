@@ -1,16 +1,5 @@
-# Bugs that causes hard crashes that we certainly don't 
-# want to run because it will break the testsuite
-
-# segfault
-run.fastcall
-memslice
-
-# gc issue?
-memoryview_in_subclasses
-
-# """Fatal RPython error: NotImplementedError"""
-pep442_tp_finalize
-
-# Deadlock when calling Event.set - https://github.com/pypy/pypy/issues/5168
-generator_thread_safety
-threadsafe_generated
+# Bugs that cause hard crashes or hangs that we certainly don't
+# want to run because it will break the testsuite.
+#
+# Currently empty: as of PyPy 3.12 nothing in the test suite brings the
+# interpreter down any more.  Tests that only fail belong in pypy_bugs.txt.

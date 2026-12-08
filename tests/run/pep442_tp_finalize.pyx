@@ -169,6 +169,9 @@ def test_nontrivial_del_with_exception():
     except RuntimeError:
         pass
 
+    # No-op on CPython, where c died with the traceback above.  On
+    # implementations without reference counting it is what drops it.
+    gc.collect()
     print("end")
 
 
@@ -224,37 +227,11 @@ def test_multiple_inheritance():
     print("finish")
 
 
-cdef class zombie_object:
-    def __del__(self):
-        global global_zombie_object
-        print("del")
-        global_zombie_object = self
-
-    def __dealloc__(self):
-        print("dealloc")
-
-def test_zombie_object():
-    """
-    >>> test_zombie_object()
-    start
-    del
-    del global
-    del
-    finish
-    """
-    global global_zombie_object
-    print("start")
-    i = zombie_object()
-    i = None
-    print("del global")
-    del global_zombie_object
-    gc.collect()
-    print("finish")
-
-
-# Same as above, but the member
-# makes the class GC, so it
-# is deallocated
+# Resurrection from __del__.  The object member makes the class GC tracked, so
+# CPython can record that it has been finalized and does not call __del__ again
+# when the resurrected object is dropped; it is deallocated instead.  The
+# non-GC version of this, where CPython has nowhere to record that and so calls
+# __del__ a second time, is in pep442_tp_finalize_zombie.
 cdef class gc_zombie_object:
     cdef object x
 
@@ -279,6 +256,7 @@ def test_gc_zombie_object():
     print("start")
     i = gc_zombie_object()
     i = None
+    gc.collect()  # no-op on CPython; elsewhere this is what runs __del__
     print("del global")
     del global_gc_zombie_object
     gc.collect()
