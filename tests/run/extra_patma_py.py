@@ -490,6 +490,118 @@ def assignment_in_block_seq(v):
     return r
 
 
+def assignment_in_block_seq_literal(v):
+    """
+    >>> assignment_in_block_seq_literal([1, 2])
+    'pair'
+    >>> assignment_in_block_seq_literal([1, 2, 3])
+    'other'
+    >>> assignment_in_block_seq_literal(1)
+    'one'
+    """
+    match v:
+        case [a, b]:
+            r = "pair"
+        case 1:
+            r = "one"
+        case _:
+            r = "other"
+    return r
+
+
+def assignment_in_block_seq_case(v):
+    """
+    >>> assignment_in_block_seq_case([1, 2])
+    'pair'
+    >>> assignment_in_block_seq_case([1, 0])
+    'other'
+    >>> assignment_in_block_seq_case([1, 2, 3])
+    'other'
+    """
+    match v:
+        case [a, b] if b:
+            r = "pair"
+        case _:
+            r = "other"
+    return r
+
+
+def assignment_in_block_seq_case2(v):
+    """
+    >>> assignment_in_block_seq_case2([1, 2])
+    'pair'
+    >>> assignment_in_block_seq_case2([])
+    'other'
+    >>> assignment_in_block_seq_case2([1, 2, 3])
+    'truthy'
+    """
+    match v:
+        case [a, b]:
+            r = "pair"
+        case _ if v:
+            r = "truthy"
+        case _:
+            r = "other"
+    return r
+
+
+def assignment_in_block_literal_case(v, x):
+    """
+    >>> assignment_in_block_literal_case(1, True)
+    'one and x'
+    >>> assignment_in_block_literal_case(1, False)
+    'one'
+    >>> assignment_in_block_literal_case(0, False)
+    'other'
+    """
+    match v:
+        case 1 if x:
+            r = "one and x"
+        case 1:
+            r = "one"
+        case _:
+            r = "other"
+    return r
+
+
+def assignment_in_block_literal_seq(v):
+    """
+    >>> assignment_in_block_literal_seq(1)
+    'one'
+    >>> assignment_in_block_literal_seq([1, 2])
+    'seq'
+    >>> assignment_in_block_literal_seq(None)
+    'other'
+    """
+    match v:
+        case 1:
+            r = "one"
+        case [a, b]:
+            r = "seq"
+        case _:
+            r = "other"
+    return r
+
+
+def assignment_in_block_seq_reassign(v):
+    """
+    >>> assignment_in_block_seq_reassign([1])
+    'seq'
+    >>> assignment_in_block_seq_reassign(2)
+    'two'
+    >>> assignment_in_block_seq_reassign([])
+    'other'
+    """
+    match v:
+        case [r]:
+            r = "seq"
+        case 2 as r:
+            r = "two"
+        case _ as r:
+            r = "other"
+    return r
+
+
 def assignment_in_block_cls(v):
     """
     >>> assignment_in_block_cls('abc')
