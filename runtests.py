@@ -3175,7 +3175,6 @@ def runtests(options, cmd_args, coverage=None):
         bug_files = [
             ('bugs.txt', True),
             ('pypy_bugs.txt', IS_PYPY),
-            ('pypy_crash_bugs.txt', IS_PYPY),
             ('pypy_implementation_detail_bugs.txt', IS_PYPY),
             ('pypy_pre_312_bugs.txt', IS_PYPY and sys.version_info < (3, 12)),
             ('graal_bugs.txt', IS_GRAAL),
