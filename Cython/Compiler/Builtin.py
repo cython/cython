@@ -126,7 +126,7 @@ class BuiltinProperty:
 
 ### Special builtin implementations generated at runtime.
 
-def _generate_divmod_function(scope, argument_types):
+def _generate_divmod_function(scope, argument_types: list):
     if len(argument_types) != 2:
         return None
     type_op1, type_op2 = argument_types
@@ -355,6 +355,7 @@ hidden_builtin_types = [
     'dict_keys',
     'dict_values',
     'dict_items',
+    'zip',
 ]
 
 builtin_types_table = [
@@ -368,6 +369,7 @@ builtin_types_table = [
     ("dict_keys", "&PyDictKeys_Type", []),
     ("dict_values", "&PyDictValues_Type", []),
     ("dict_items", "&PyDictItems_Type", []),
+    ("zip", "&PyZip_Type", []),
 
     ("complex", "&PyComplex_Type", [BuiltinAttribute('cval', field_type_name = 'Py_complex'),
                                     BuiltinAttribute('real', 'cval.real', field_type = PyrexTypes.c_double_type),
@@ -668,7 +670,8 @@ inferred_method_return_types = {
         get='I',
         keys='dict_keys[K]',
         values='dict_values[I]',
-        items='dict_items[tuple[K,I]]'
+        items='dict_items[tuple[K,I]]',
+        setdefault='I',
     ),
     'frozendict': dict(
         copy='T',
@@ -718,17 +721,45 @@ def _parse_signature(pos, env, builtin_type, return_signature: str) -> PyrexType
     return _parse_atomic_signature(builtin_type, return_signature)
 
 
-def find_return_type_of_builtin_method(pos, env, builtin_type, method_name) -> PyrexTypes.PyrexType:
+def find_return_type_of_builtin_method(pos, env, builtin_type, method_name, args=None) -> tuple[PyrexTypes.PyrexType, bool]:
+    # Returns a tuple: (return type, may be None)
     container_type = builtin_type.get_container_type()
     type_name = container_type.name if container_type else builtin_type.name
     if type_name in inferred_method_return_types:
         methods = inferred_method_return_types[type_name]
         if method_name in methods:
             return_type_signature: str = methods[method_name]
-            container_type = _parse_signature(pos, env, builtin_type, return_type_signature)
-            return container_type
-    return PyrexTypes.py_object_type
+            return_type = _parse_signature(pos, env, builtin_type, return_type_signature)
+            if type_name == 'dict' and method_name in ('pop', 'get', 'setdefault'):
+                # These are special in that they accept a second 'default' argument that
+                # may determine the return type.
+                if args is None or len(args) == 0:
+                    # unusual call
+                    return PyrexTypes.py_object_type, True
+                if len(args) == 1:
+                    # Method called without second parameter - default value is None
+                    return return_type, True
+                if len(args) > 2:
+                    # Unusual call, possibly a runtime error.
+                    return PyrexTypes.py_object_type, True
+                # Method called with 'default' parameter.
+                default_type = args[1].type or args[1].infer_type(env)
+                return_type = PyrexTypes.independent_spanning_type(return_type, default_type)
+                return return_type, return_type is PyrexTypes.py_object_type
+            return return_type, False
+    return PyrexTypes.py_object_type, True
 
+
+def find_return_type_of_builtin_function(pos, env, argument_types, function_name) -> PyrexTypes.PyrexType:
+    if function_name == 'zip':
+        zipped_element_types = [
+            arg_t.infer_iterator_type() if arg_t.supports_container_type else PyrexTypes.py_object_type
+            for arg_t in argument_types
+        ]
+        item_type = tuple_type.specialize_here(pos, env, zipped_element_types)
+        zip_type = builtin_types[function_name]
+        return zip_type.specialize_here(pos, env, [item_type])
+    return PyrexTypes.py_object_type
 
 unsafe_compile_time_methods = {
     # We name here only unsafe and non-portable methods if:

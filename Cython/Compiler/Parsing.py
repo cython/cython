@@ -1957,7 +1957,7 @@ def p_from_import_statement(s: PyrexScanner, first_statement: cython.bint = 0):
                     s.error("future feature %s is not defined" % name, name_pos)
                     break
                 s.context.future_directives.add(directive)
-        return Nodes.PassStatNode(pos)
+        return None
     elif is_cimport:
         return Nodes.FromCImportStatNode(
             pos, module_name=dotted_name,
@@ -2449,24 +2449,33 @@ def p_simple_statement(s: PyrexScanner, first_statement: cython.bint = 0):
 def p_simple_statement_list(s: PyrexScanner, ctx, first_statement: cython.bint = 0):
     # Parse a series of simple statements on one line
     # separated by semicolons.
+    pos = None
     stat = p_simple_statement(s, first_statement = first_statement)
-    pos = stat.pos
     stats = []
-    if not isinstance(stat, Nodes.PassStatNode):
-        stats.append(stat)
+    if stat is not None:
+        pos = stat.pos
+        first_statement = False
+        if not isinstance(stat, Nodes.PassStatNode):
+            stats.append(stat)
     while s.sy == ';':
         #print "p_simple_statement_list: maybe more to follow" ###
+        semicolon_pos = s.position()
         s.next()
         if s.sy in ('NEWLINE', 'EOF'):
+            warning(semicolon_pos, "useless trailing semicolon")
             break
         stat = p_simple_statement(s, first_statement = first_statement)
-        if isinstance(stat, Nodes.PassStatNode):
-            continue
-        stats.append(stat)
-        first_statement = False
+        if stat is not None:
+            pos = pos or stat.pos()
+            first_statement = False
+            if not isinstance(stat, Nodes.PassStatNode):
+                stats.append(stat)
 
     if not stats:
-        stat = Nodes.PassStatNode(pos)
+        if first_statement:
+            stat = None
+        else:
+            stat = Nodes.PassStatNode(pos)
     elif len(stats) == 1:
         stat = stats[0]
     else:
@@ -2618,8 +2627,6 @@ def p_statement(s: PyrexScanner, ctx, first_statement: cython.bint = False):
             return p_include_statement(s, ctx)
         elif ctx.level == 'c_class' and s.sy == 'IDENT' and s.systring == 'property':
             return p_property_decl(s)
-        elif s.sy == 'pass' and ctx.level != 'property':
-            return p_pass_statement(s, with_newline=True)
         else:
             if ctx.level in ('c_class_pxd', 'property'):
                 node = p_ignorable_statement(s)
@@ -2665,10 +2672,10 @@ def p_statement_list(s: PyrexScanner, ctx, first_statement: cython.bint = 0):
     stats = []
     while s.sy not in ('DEDENT', 'EOF'):
         stat = p_statement(s, ctx, first_statement = first_statement)
-        if isinstance(stat, Nodes.PassStatNode):
-            continue
-        stats.append(stat)
-        first_statement = False
+        if stat is not None:
+            first_statement = False
+            if not isinstance(stat, Nodes.PassStatNode):
+                stats.append(stat)
     if not stats:
         return Nodes.PassStatNode(pos)
     elif len(stats) == 1:
@@ -2683,14 +2690,15 @@ def p_suite(s: PyrexScanner, ctx=Ctx()):
 
 
 @cython.cfunc
-def p_suite_with_docstring(s: PyrexScanner, ctx, with_doc_only: cython.bint = False) -> tuple:
+def p_suite_with_docstring(s: PyrexScanner, ctx, with_doc_only: cython.bint = False,
+                           clean_doc: cython.bint = True) -> tuple:
     s.expect(':')
     doc = None
     if s.sy == 'NEWLINE':
         s.next()
         s.expect_indent()
         if with_doc_only:
-            doc = p_doc_string(s)
+            doc = p_doc_string(s, clean_doc)
         body = p_statement_list(s, ctx)
         s.expect_dedent()
     else:
@@ -2698,6 +2706,8 @@ def p_suite_with_docstring(s: PyrexScanner, ctx, with_doc_only: cython.bint = Fa
             s.error("'api' not allowed with this statement", fatal=False)
         if ctx.level in ('module', 'class', 'function', 'other'):
             body = p_simple_statement_list(s, ctx)
+            if body is None:
+                body = Nodes.PassStatNode(s.position())
         else:
             body = p_pass_statement(s)
             s.expect_newline("Syntax error in declarations", ignore_semicolon=True)
@@ -3545,7 +3555,7 @@ def p_cdef_extern_block(s: PyrexScanner, pos, ctx):
         ctx.nogil = True
 
     # Use "docstring" as verbatim string to include
-    verbatim_include, body = p_suite_with_docstring(s, ctx, True)
+    verbatim_include, body = p_suite_with_docstring(s, ctx, True, clean_doc=False)
 
     return Nodes.CDefExternNode(pos,
         include_file = include_file,
@@ -4102,6 +4112,8 @@ def p_ignorable_statement(s: PyrexScanner):
     """
     Parses any kind of ignorable statement that is allowed in .pxd files.
     """
+    if s.sy == 'pass':
+        return p_pass_statement(s, with_newline=True)
     if s.sy == 'BEGIN_STRING':
         pos = s.position()
         string_node = p_atom(s)
@@ -4111,13 +4123,13 @@ def p_ignorable_statement(s: PyrexScanner):
 
 
 @cython.cfunc
-def p_doc_string(s: PyrexScanner):
+def p_doc_string(s: PyrexScanner, clean: cython.bint = True):
     if s.sy == 'BEGIN_STRING':
         pos = s.position()
         kind, bytes_result, unicode_result = p_cat_string_literal(s)
         s.expect_newline("Syntax error in doc string", ignore_semicolon=True)
         if kind in ('u', ''):
-            return unicode_result
+            return clean_docstring(unicode_result) if clean else unicode_result
         warning(pos, "Python 3 requires docstrings to be unicode strings")
         return bytes_result
     else:
@@ -4152,8 +4164,18 @@ def _extract_docstring(node) -> tuple:
                 "Python 3 requires docstrings to be unicode strings")
         doc = doc_node.value
     else:
-        doc = doc_node.value
+        doc = clean_docstring(doc_node.value)
     return doc, node
+
+
+@cython.cfunc
+def clean_docstring(doc):
+    """Dedent like CPython 3.13+ (_PyCompile_CleanDoc()), which differs from inspect.cleandoc()."""
+    lines = doc.expandtabs().split('\n')
+    margin = min([len(line) - len(line.lstrip(' ')) for line in lines[1:] if line.strip(' ')], default=0)
+    cleaned = EncodedString('\n'.join([lines[0].lstrip(' ')] + [line[margin:] for line in lines[1:]]))
+    cleaned.encoding = doc.encoding
+    return cleaned
 
 
 @cython.ccall

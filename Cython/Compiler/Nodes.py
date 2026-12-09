@@ -670,6 +670,7 @@ class CArrayDeclaratorNode(CDeclaratorNode):
             error(self.pos, "Array element type '%s' is incomplete" % base_type)
         if base_type.is_pyobject:
             error(self.pos, "Array element cannot be a Python object")
+            base_type = error_type
         if base_type.is_cfunction:
             error(self.pos, "Array element cannot be a function")
         array_type = PyrexTypes.c_array_type(base_type, size)
@@ -1094,10 +1095,20 @@ class CArgDeclNode(Node):
             self.type_from_annotation = True
         return arg_type
 
+    def _default_is_c_constant(self):
+        default = self.default
+        # Extern const declarations can be read-only views of mutable storage.
+        return default.is_literal or (
+            default.is_name and (
+                default.entry.is_const or (
+                    default.type.is_const and default.type.is_numeric and not default.type.is_volatile
+                    and default.entry.is_cglobal
+                    and default.entry.visibility != 'extern')))
+
     def calculate_default_value_code(self, code):
         if self.default_value is None:
             if self.default:
-                if self.default.is_literal:
+                if self._default_is_c_constant():
                     # will not output any code, just assign the result_code
                     self.default.generate_evaluation_code(code)
                     return self.type.cast_code(self.default.result())
@@ -1111,7 +1122,7 @@ class CArgDeclNode(Node):
     def generate_assignment_code(self, code, overloaded_assignment=False,
                                  cyfunc_struct_target=None):
         default = self.default
-        if default is None or (default.is_literal and cyfunc_struct_target is None):
+        if default is None or (self._default_is_c_constant() and cyfunc_struct_target is None):
             return
         # Note that even if self.is_dynamic, default may be a literal if it's been
         # optimized into a literal after analyse_expressions
@@ -5006,7 +5017,9 @@ class GeneratorBodyDefNode(DefNode):
             code.put_label(code.error_label)
             if self.is_inlined and self.inlined_comprehension_type is not None:
                 code.put_xdecref_clear(Naming.retval_cname, py_object_type)
-
+            if code.funcstate.has_except_star:
+                tempvardecl_code.putln(
+                    f"int {Naming.skip_add_traceback_cname} = 0;")
             for cname, type in code.funcstate.all_managed_temps():
                 code.put_xdecref(cname, type)
             code.putln("if (__Pyx_PyErr_Occurred()) {")  # we allow exit without GeneratorExit / StopIteration
@@ -5935,11 +5948,6 @@ class CClassDefNode(ClassDefNode):
                     break
                 base_type = base_type.base_type
 
-            if type.has_sequence_flag or type.has_mapping_flag:
-                code.globalstate.use_utility_code(
-                        UtilityCode.load_cached("ApplySequenceOrMappingFlag", "ExtensionTypes.c"))
-                code.put_error_if_neg(
-                    entry.pos, f"__Pyx_ApplySequenceOrMappingFlag({typeptr_cname}, {type.has_sequence_flag:d})")
             code.putln("#if !CYTHON_COMPILING_IN_LIMITED_API")
             # FIXME: these still need to get initialised even with the limited-API
             for slot in TypeSlots.get_slot_table(code.globalstate.directives):
@@ -5952,6 +5960,12 @@ class CClassDefNode(ClassDefNode):
             code.put_error_if_neg(entry.pos, "__Pyx_PyType_Ready(%s)" % typeptr_cname)
             code.putln("#endif")
             code.put_make_object_deferred(f"(PyObject*){typeptr_cname}")
+
+            if type.has_sequence_flag or type.has_mapping_flag:
+                code.globalstate.use_utility_code(
+                        UtilityCode.load_cached("ApplySequenceOrMappingFlag", "ExtensionTypes.c"))
+                code.put_error_if_neg(
+                    entry.pos, f"__Pyx_ApplySequenceOrMappingFlag({typeptr_cname}, {type.has_sequence_flag:d})")
 
             # Use specialised attribute lookup for types with generic lookup but no instance dict.
             getattr_slot_func = TypeSlots.get_slot_code_by_name(scope, 'tp_getattro')
@@ -9453,12 +9467,28 @@ class EnsureGILNode(GILExitNode):
         code.put_ensure_gil(declare_gilstate=False)
 
 
+def lock_owner(lock):
+    """
+    For a pymutex or lock that lives in a Python object, such as "obj.lock",
+    "obj.struct.lock" or "obj.locks[i]", returns the expression for that object.
+    """
+    from .ExprNodes import ProxyNode
+    if isinstance(lock, ProxyNode):
+        lock = lock.arg
+    while lock.is_attribute or lock.is_subscript:
+        lock = lock.obj if lock.is_attribute else lock.base
+        if lock.type.is_pyobject:
+            return lock
+    return None
+
+
 class CriticalSectionStatNode(TryFinallyStatNode):
     """
     Represents a freethreading Python critical section.
     In non-freethreading Python, this is a no-op.
 
     args    list of ExprNode    1 or 2 elements, must be object, pymutex or pymutex*
+    held_temps  list of str     temps that keep the objects alive until the critical section ends
     """
 
     child_attrs = ["args"] + TryFinallyStatNode.child_attrs
@@ -9466,6 +9496,7 @@ class CriticalSectionStatNode(TryFinallyStatNode):
     var_type = None
     preserve_exception = False
     is_pymutex_critical_section = False
+    held_temps = ()
 
     def __init__(self, pos, /, args, body, **kwds):
         if len(args) > 1:
@@ -9483,6 +9514,7 @@ class CriticalSectionStatNode(TryFinallyStatNode):
                 pos, length_tag=self.length_tag),
             **kwds,
         )
+        self.finally_clause.critical_section = self
 
     def check_for_yields(self):
         from .ParseTreeTransforms import YieldNodeCollector
@@ -9546,19 +9578,53 @@ class CriticalSectionStatNode(TryFinallyStatNode):
 
         for arg in self.args:
             arg.generate_evaluation_code(code)
+
+        # The finally clause ends the critical section and then releases the objects in
+        # these temps.  Like WithStatNode's "exit_var", they are not managed temps, because
+        # "return" releases those before the finally clause runs.
+        self.held_temps = []
         if self.is_pymutex_critical_section:
             args = [ f"{'' if arg.type.is_ptr else '&'}{arg.result()}" for arg in self.args ]
+            args_to_dispose = self.args
+            for arg in self.args:
+                owner = lock_owner(arg)
+                if owner is None:
+                    continue
+                temp = code.funcstate.allocate_temp(py_object_type, manage_ref=False)
+                code.putln(f"{temp} = {owner.py_result()};")
+                code.put_incref(temp, py_object_type)
+                self.held_temps.append(temp)
         else:
-            args = [ f"(PyObject*){arg.result()}" for arg in self.args ]
+            from .UtilNodes import ResultRefNode
+            args = []
+            args_to_dispose = []
+            for arg in self.args:
+                if isinstance(arg, ResultRefNode):
+                    # The temp of an enclosing LetNode, as in the loops over bytearrays that
+                    # Optimize generates.  It outlives the critical section, and moving its
+                    # reference like below would clear it.
+                    args.append(f"(PyObject*){arg.result()}")
+                    args_to_dispose.append(arg)
+                    continue
+                temp = code.funcstate.allocate_temp(py_object_type, manage_ref=False)
+                arg.make_owned_reference(code)
+                code.putln(f"{temp} = {arg.py_result()};")
+                arg.generate_post_assignment_code(code)
+                arg.free_temps(code)
+                self.held_temps.append(temp)
+                args.append(temp)
         code.putln(
             f"__Pyx_PyCriticalSection{self.length_tag}_Begin{mutex}(&{variable}, {', '.join(args)});"
         )
+        # Here rather than after the try-finally statement, which "break" and "continue" skip.
+        for arg in args_to_dispose:
+            arg.generate_disposal_code(code)
+            arg.free_temps(code)
 
         TryFinallyStatNode.generate_execution_code(self, code)
 
-        for arg in self.args:
-            arg.generate_disposal_code(code)
-            arg.free_temps(code)
+        for temp in self.held_temps:
+            code.funcstate.release_temp(temp)
 
         code.end_block()
 
@@ -9566,7 +9632,7 @@ class CriticalSectionStatNode(TryFinallyStatNode):
         error(self.pos, "Critical sections require the GIL")
 
 
-class CriticalSectionExitNode(StatNode):
+class CriticalSectionExitNode(StatNode, CopyWithUpTreeRefsMixin):
     """
     critical_section - the CriticalSectionStatNode that owns this
     """
@@ -9580,6 +9646,8 @@ class CriticalSectionExitNode(StatNode):
         code.putln(
             f"__Pyx_PyCriticalSection{self.length_tag}_End(&{ Naming.critical_section_variable});"
         )
+        for temp in self.critical_section.held_temps:
+            code.put_decref_clear(temp, py_object_type)
 
 class CythonLockStatNode(TryFinallyStatNode):
     """
@@ -9589,11 +9657,13 @@ class CythonLockStatNode(TryFinallyStatNode):
     where l in a cython.pymutex or cython.pythread_type_lock.
 
     arg    ExprNode
+    owner_temp  str or None     temp that keeps the object that contains the lock alive
     """
 
     child_attrs = ["arg"] + TryFinallyStatNode.child_attrs
 
     lock_temp = None
+    owner_temp = None
 
     preserve_exception = False  # No need to save/restore exception state to release the lock
     nogil_check = None
@@ -9645,13 +9715,27 @@ class CythonLockStatNode(TryFinallyStatNode):
         else:
             gil_str = "Gil"
 
+        # If the lock lives in a Python object, keep that object alive until the finally
+        # clause has released the lock, even if the block reassigns the variable that refers
+        # to it.  Like WithStatNode's "exit_var", the temp is not managed, because "return"
+        # releases those before the finally clause runs.  This needs the GIL.
+        owner = None if self.in_nogil_context else lock_owner(self.arg)
+        if owner is None:
+            self.owner_temp = None
+        else:
+            self.owner_temp = code.funcstate.allocate_temp(py_object_type, manage_ref=False)
+            code.putln(f"{self.owner_temp} = {owner.py_result()};")
+            code.put_incref(self.owner_temp, py_object_type)
+        # Here rather than after the try-finally statement, which "break" and "continue" skip.
+        self.arg.generate_disposal_code(code)
+        self.arg.free_temps(code)
+
         code.putln(f"__Pyx_Locks_{self.arg.type.cname_part}_Lock{gil_str}(*{temp_name});")
 
         TryFinallyStatNode.generate_execution_code(self, code)
 
-        self.arg.generate_disposal_code(code)
-        self.arg.free_temps(code)
-
+        if self.owner_temp:
+            code.funcstate.release_temp(self.owner_temp)
         self.lock_temp.release(code)
 
         code.end_block()
@@ -9670,6 +9754,8 @@ class CythonLockExitNode(StatNode, CopyWithUpTreeRefsMixin):
     def generate_execution_code(self, code):
         cname_part = self.lock_stat_node.arg.type.cname_part
         code.putln(f"__Pyx_Locks_{cname_part}_Unlock(*{self.lock_stat_node.lock_temp.result()});")
+        if self.lock_stat_node.owner_temp:
+            code.put_decref_clear(self.lock_stat_node.owner_temp, py_object_type)
 
 
 def cython_view_utility_code(options):
@@ -11042,6 +11128,15 @@ class ParallelRangeNode(ParallelStatNode):
 
         self.release_closure_privates(code)
 
+    def ends_parallel_block(self):
+        # The else clause runs after the loop and may read its variables.
+        if not self.parent or self.parent.is_prange or self.else_clause:
+            return False
+        stat = self.parent.body
+        while isinstance(stat, StatListNode) and stat.stats:
+            stat = stat.stats[-1]
+        return stat is self
+
     def generate_loop(self, code, fmt_dict):
         if self.is_nested_prange:
             code.putln("#if 0")
@@ -11049,6 +11144,8 @@ class ParallelRangeNode(ParallelStatNode):
             code.putln("#ifdef _OPENMP")
 
         if not self.is_parallel:
+            # The loop never waits at its end. When code follows it in a parallel
+            # block, an explicit barrier is put after the loop (see below).
             acquire_gil_deadlock_avoidance_point = code.insertion_point()
             code.put("#pragma omp for nowait")
             self.privatization_insertion_point = code.insertion_point()
@@ -11074,6 +11171,8 @@ class ParallelRangeNode(ParallelStatNode):
             else:
                 code.putln("#ifdef _OPENMP")
             acquire_gil_deadlock_avoidance_point = code.insertion_point()
+            # The end of the parallel region follows, so the loop needs no
+            # barrier of its own.
             code.put("#pragma omp for nowait")
 
         if self.acquire_gil:
@@ -11156,6 +11255,14 @@ class ParallelRangeNode(ParallelStatNode):
             # synchronization point for all loops at the end of the thread but without the GIL
             code.putln("#pragma omp barrier")
             code.putln(f"PyEval_RestoreThread({Naming.parallel_loop_threadstate});")
+            code.putln("#endif")
+        elif not (self.is_parallel or self.is_nested_prange or self.ends_parallel_block()):
+            # Code after a prange in a parallel block must see all of its iterations.
+            # A "parallel for" or the last statement of a parallel block needs no
+            # barrier, the end of the parallel region follows. In a nested prange,
+            # the barrier would end up inside the outer loop.
+            code.putln("#ifdef _OPENMP")
+            code.putln("#pragma omp barrier")
             code.putln("#endif")
 
         if self.is_parallel:

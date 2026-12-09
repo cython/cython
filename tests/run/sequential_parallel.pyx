@@ -1,4 +1,4 @@
-# tag: run
+# mode: run
 
 # This file is also included from "parallel.pyx" to run the same tests
 # but with OpenMP enabled.
@@ -19,6 +19,17 @@ except ImportError:
     def next(it):
         return it.next()
 
+cdef extern from *:
+    """
+    #if __clang__
+    #define IS_CLANG 1
+    #else
+    #define IS_CLANG 0
+    #endif
+    """
+    enum:
+        IS_CLANG
+
 def skip_in_freethreading(f):
     # defined in parallel.pyx
     if "OPENMP_PARALLEL" in globals():
@@ -26,6 +37,15 @@ def skip_in_freethreading(f):
             return None
     return f
 
+def skip_if_openmp_clang(f):
+    # OPENMP_PARALLEL is defined in parallel.pyx
+    if "OPENMP_PARALLEL" in globals() and IS_CLANG:
+        return None
+    return f
+
+# see https://github.com/cython/cython/issues/8129#issuecomment-7261803521 for
+# explanation of the skip - lastprivate and schedule=dynamic seem unreliable with clang.
+@skip_if_openmp_clang
 #@cython.test_assert_path_exists(
 #    "//ParallelWithBlockNode//ParallelRangeNode[@schedule = 'dynamic']",
 #    "//GILStatNode[@state = 'nogil]//ParallelRangeNode")
@@ -513,7 +533,7 @@ def test_parallel_exceptions():
             finally:
                 with gil:
                     mylist.append("I am executed first")
-    except Exception, e:
+    except Exception as e:
         print mylist[0]
         print e.args, sum
 
@@ -538,7 +558,7 @@ def test_parallel_exceptions_unnested():
             finally:
                 with gil:
                     mylist.append(("I am executed first", sum))
-    except Exception, e:
+    except Exception as e:
         print mylist[0]
         print e.args, sum
 
@@ -646,7 +666,7 @@ def parallel_exc_replace():
                 for j in prange(10, nogil=True):
                     with gil:
                         raise Exception("propagate me")
-            except Exception, e:
+            except Exception as e:
                 raise Exception("propagate me instead")
 
     return 0
@@ -801,7 +821,7 @@ def test_clean_temps():
                 # freethreading - if we actually assigned to x this would currently be dodgy
                 # but the test doesn't get that far.
                 x = PrintOnDealloc() + error()
-    except Exception, e:
+    except Exception as e:
         print e.args[0]
 
 
@@ -957,3 +977,31 @@ def test_type_inference_two_step(unsigned char[:] x):
     for n in prange(length, nogil=True):  # then used to infer the type of n
         x[n] = n
     assert cython.typeof(n) == "Py_ssize_t", cython.typeof(n)
+
+
+def test_prange_end_barrier(int n=400, int nthreads=4):
+    """
+    Code after a prange in a parallel block must see all of its iterations.
+
+    >>> test_prange_end_barrier()
+    0
+    """
+    import time
+    cdef int i, k, late = n - n // nthreads, saw_stale = 0
+    cdef int *saw_stale_ptr = &saw_stale
+    cdef int *a = <int *> calloc(n, sizeof(int))
+
+    with nogil, cython.parallel.parallel(num_threads=nthreads):
+        for i in prange(n, schedule='static'):
+            if i == late:
+                with gil:
+                    time.sleep(0.02)
+            a[i] = 1
+        for k in range(n):
+            if a[k] == 0:
+                # Several threads may set it, so it's only a flag.
+                saw_stale_ptr[0] = 1
+                break
+
+    free(a)
+    return saw_stale

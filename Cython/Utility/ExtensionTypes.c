@@ -986,6 +986,29 @@ static void __Pyx_ClearFreelist(PyObject **freelist, int *count) {
 #endif
 
 
+////////////////// VisitFreelist.proto ///////////////////////
+
+#if CYTHON_USE_FREELISTS && CYTHON_USE_TYPE_SPECS
+static int __Pyx_VisitFreelist(PyObject **freelist, int count, visitproc visit, void *arg); /* proto */
+#elif CYTHON_USE_FREELISTS
+#define __Pyx_VisitFreelist(freelist, count, visit, arg) (0)
+#endif
+
+////////////////// VisitFreelist ////////////////////////////
+
+#if CYTHON_USE_FREELISTS && CYTHON_USE_TYPE_SPECS
+static int __Pyx_VisitFreelist(PyObject **freelist, int count, visitproc visit, void *arg) {
+    while (count > 0) {
+        PyObject* o = freelist[--count];
+        PyTypeObject *tp = Py_TYPE(o);
+        // The object itself is empty but still has a reference to the type.
+        Py_VISIT(tp);
+    }
+    return 0;
+}
+#endif
+
+
 /////////////////// ApplySequenceOrMappingFlag.proto //////////////////////
 
 #if CYTHON_COMPILING_IN_LIMITED_API || CYTHON_COMPILING_IN_PYPY
@@ -997,7 +1020,7 @@ int __Pyx_ApplySequenceOrMappingFlag(PyTypeObject *tp, int is_sequence);
 
 /////////////////// ApplySequenceOrMappingFlag //////////////////////
 
-#if CYTHON_COMPILING_IN_LIMITED_API || (CYTHON_COMPILING_IN_PYPY && CYTHON_USE_TYPE_SPECS)
+#if CYTHON_COMPILING_IN_LIMITED_API || CYTHON_COMPILING_IN_PYPY
 int __Pyx_ApplySequenceOrMappingFlag(PyTypeObject *tp, int is_sequence) {
     PyObject *abc;
     PyObject *collections_abc = PyImport_ImportModule("collections.abc");
@@ -1011,16 +1034,6 @@ int __Pyx_ApplySequenceOrMappingFlag(PyTypeObject *tp, int is_sequence) {
     if (unlikely(!register_result)) return -1;
     Py_DECREF(register_result);
     return 0;
-}
-#elif CYTHON_COMPILING_IN_PYPY // && !CYTHON_USE_TYPE_SPECS
-int __Pyx_ApplySequenceOrMappingFlag(PyTypeObject *tp, int is_sequence) {
-    CYTHON_UNUSED_VAR(tp);
-    CYTHON_UNUSED_VAR(is_sequence);
-    return PyErr_WarnEx(
-        PyExc_RuntimeWarning,
-        "cython.collection_type only works on PyPy with the C flag CYTHON_USE_TYPE_SPECS=1",
-        1
-    );
 }
 #endif
 
