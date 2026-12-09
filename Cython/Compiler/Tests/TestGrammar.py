@@ -140,25 +140,44 @@ INVALID_ELLIPSIS = [
 
 
 # PEP 758 (Python 3.14): "except A, B:" means "except (A, B):".
-# (code, language_level, exception types, target)
+# (code, language_level, enable_future_pep_758_exception_syntax, exception types, target)
 VALID_EXCEPT_CLAUSES = [
-    ("except A, B:", 3, ['A', 'B'], None),
-    ("except A, B, C:", 3, ['A', 'B', 'C'], None),
-    ("except A,:", 3, ['A'], None),
-    ("except A, B,:", 3, ['A', 'B'], None),
-    ("except* A, B:", 3, ['A', 'B'], None),
-    ("except* A, B, C,:", 3, ['A', 'B', 'C'], None),
+    # Python 2's "except E, target:" for now, with a warning.
+    ("except A, B:", 3, False, ['A'], 'B'),
+    # Forms that cannot be Python 2's syntax.
+    ("except A,:", 3, False, ['A'], None),
+    ("except A, B,:", 3, False, ['A', 'B'], None),
+    ("except A, B, C,:", 3, False, ['A', 'B', 'C'], None),
+    ("except* A, B:", 3, False, ['A', 'B'], None),
+    ("except* A, B, C,:", 3, False, ['A', 'B', 'C'], None),
+    # The directive enables all of PEP 758, also with language_level=2.
+    ("except A, B:", 3, True, ['A', 'B'], None),
+    ("except A, B, C:", 3, True, ['A', 'B', 'C'], None),
+    ("except A, B,:", 3, True, ['A', 'B'], None),
+    ("except* A, B:", 3, True, ['A', 'B'], None),
+    ("except A, B:", 2, True, ['A', 'B'], None),
+    ("except A, B, C:", 2, True, ['A', 'B', 'C'], None),
+    ("except A, B,:", 2, True, ['A', 'B'], None),
     # language_level=2 keeps Python 2's "except E, target:", which except* never allowed.
-    ("except A, e:", 2, ['A'], 'e'),
-    ("except (A, B), e:", 2, ['A', 'B'], 'e'),
-    ("except* A, B:", 2, ['A', 'B'], None),
+    ("except A, e:", 2, False, ['A'], 'e'),
+    ("except (A, B), e:", 2, False, ['A', 'B'], 'e'),
+    ("except* A, B:", 2, False, ['A', 'B'], None),
 ]
 
+PARENTHESIZED_WITH_AS = "multiple exception types must be parenthesized when using 'as'"
+
+# (code, language_level, enable_future_pep_758_exception_syntax, error message)
 INVALID_EXCEPT_CLAUSES = [
-    "except A, B as e:",
-    "except A, B, as e:",
-    "except A, as e:",
-    "except* A, B as e:",
+    ("except A, B as e:", 3, False, PARENTHESIZED_WITH_AS),
+    ("except A, B, as e:", 3, False, PARENTHESIZED_WITH_AS),
+    ("except A, as e:", 3, False, PARENTHESIZED_WITH_AS),
+    ("except* A, B as e:", 3, False, PARENTHESIZED_WITH_AS),
+    ("except A, B as e:", 3, True, PARENTHESIZED_WITH_AS),
+    # Not accepted without the directive while "except A, B:" keeps its Python 2 meaning.
+    ("except A, B, C:", 3, False, "multiple exception types must be parenthesized"),
+    # language_level=2 only has Python 2's syntax without the directive.
+    ("except A,:", 2, False, "Expected an identifier or literal"),
+    ("except A, B,:", 2, False, "Expected ':', found ','"),
 ]
 
 
@@ -220,9 +239,9 @@ class TestGrammar(CythonTest):
             else:
                 assert False, "Invalid Cython code '%s' failed to raise an exception" % code
 
-    def _parse_except_clause(self, clause, language_level=3):
+    def _parse_except_clause(self, clause, language_level=3, pep_758=False):
         root = self.fragment(f'''\
-            # cython: language_level={language_level}
+            # cython: language_level={language_level}, enable_future_pep_758_exception_syntax={pep_758}
             try:
                 pass
             {clause}
@@ -236,20 +255,18 @@ class TestGrammar(CythonTest):
         return node.pattern, node.target
 
     def test_valid_except_clauses(self):
-        for code, language_level, exc_types, target in VALID_EXCEPT_CLAUSES:
-            with self.subTest(code=code, language_level=language_level):
-                pattern, target_node = self._parse_except_clause(code, language_level)
+        for code, language_level, pep_758, exc_types, target in VALID_EXCEPT_CLAUSES:
+            with self.subTest(code=code, language_level=language_level, pep_758=pep_758):
+                pattern, target_node = self._parse_except_clause(code, language_level, pep_758)
                 self.assertEqual([exc_type.name for exc_type in pattern], exc_types)
                 self.assertEqual(target_node.name if target_node else None, target)
 
     def test_invalid_except_clauses(self):
-        for code in INVALID_EXCEPT_CLAUSES:
-            with self.subTest(code=code):
+        for code, language_level, pep_758, message in INVALID_EXCEPT_CLAUSES:
+            with self.subTest(code=code, language_level=language_level, pep_758=pep_758):
                 with self.assertRaises(CompileError) as cm:
-                    self._parse_except_clause(code)
-                self.assertIn(
-                    "multiple exception types must be parenthesized when using 'as'",
-                    str(cm.exception))
+                    self._parse_except_clause(code, language_level, pep_758)
+                self.assertTrue(str(cm.exception).endswith(message), str(cm.exception))
 
 
 if __name__ == "__main__":
