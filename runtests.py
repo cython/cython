@@ -862,9 +862,6 @@ class TestBuilder(object):
                 mode = 'pyregr'
 
             if ext == '.srctree':
-                if "run" not in self.stages:
-                    # EndToEnd tests always execute arbitrary build and test code
-                    continue
                 if skip_limited(tags):
                     continue
                 if self.shared_utility is not None and 'shared_utility' not in tags['tag']:
@@ -1055,7 +1052,7 @@ def filter_test_suite(test_suite, selector):
     test_suite._tests[:] = filtered_tests
 
 
-all_stages = ("cython", "c", "run")
+all_stages = frozenset(("cython", "c", "run"))
 
 
 class CythonCompileTestCase(unittest.TestCase):
@@ -1098,7 +1095,7 @@ class CythonCompileTestCase(unittest.TestCase):
         unittest.TestCase.__init__(self)
 
     def shortDescription(self):
-        if self.stages == ("run",):
+        if self.stages == {"run"}:
             return self.description_name()
 
         extra_directives = ''
@@ -1595,9 +1592,9 @@ class CythonCompileTestCase(unittest.TestCase):
                             end=None, file=sys.__stderr__)
                     if stdout or stderr:
                         tostderr("\n====================================\n")
-        elif self.stages == ("run",) and self.__class__ == CythonCompileTestCase:
+        elif self.stages == {"run"} and self.__class__ == CythonCompileTestCase:
             self.skipTest("Compile-only test")
-        elif self.stages == ("run",):
+        elif self.stages == {"run"}:
             # We do want to run the doctests so we need to find an so path.
             files = glob.glob(
                 f"{module}.*{sysconfig.get_config_var('SHLIB_SUFFIX')}",
@@ -2569,7 +2566,7 @@ def validate_stages(stages, excluded_stages):
     if "c" not in stages and "cython" in stages and "run" in stages:
         print("Skipping the 'c' step does not make sense")
         exit(1)
-    return tuple(stages)
+    return stages
 
 def main():
 

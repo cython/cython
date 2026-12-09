@@ -237,7 +237,7 @@ fi
 if [[ $NO_COMPILE_TESTS == "1" ]]; then
   # --no-unit because they often do significant "inline" compilation and we're trying to
   # keep this quick.
-  RUNTESTS_ARGS="$RUNTESTS_ARGS --no-compile --no-cleanup --no-cleanup-sharedlib --no-unit"
+  RUNTESTS_ARGS="$RUNTESTS_ARGS --no-compile --no-cleanup --no-cleanup-sharedlib --no-unit --no-end-to-end"
 fi
 
 export CFLAGS="$CFLAGS $EXTRA_CFLAGS"
