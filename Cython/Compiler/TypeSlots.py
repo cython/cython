@@ -303,10 +303,13 @@ class SlotDescriptor:
         else:
             value = self.slot_code(scope)
             if value == "0" and self.is_inherited:
-                # PyPy currently has a broken PyType_Ready() that fails to
+                # PyPy up to 8.1.0 had a broken PyType_Ready() that failed to
                 # inherit some slots.  To work around this, we explicitly
-                # set inherited slots here, but only in PyPy since CPython
+                # set inherited slots there, but only in PyPy since CPython
                 # handles this better than we do (except for buffer slots in type specs).
+                # Setting a slot that would otherwise be inherited puts a
+                # shadowing descriptor in the subclass's dict, hiding the
+                # base's, so don't do it where PyType_Ready() gets it right.
                 inherited_value = value
                 current_scope = scope
                 while (inherited_value == "0"
@@ -318,7 +321,7 @@ class SlotDescriptor:
                 if inherited_value != "0":
                     # we always need inherited buffer slots for the type spec
                     is_buffer_slot = int(self.slot_name in ("bf_getbuffer", "bf_releasebuffer"))
-                    code.putln("#if CYTHON_COMPILING_IN_PYPY || %d" % is_buffer_slot)
+                    code.putln("#if (CYTHON_COMPILING_IN_PYPY && PYPY_VERSION_NUM < 0x08010100) || %d" % is_buffer_slot)
                     code.putln("%s, /*%s*/" % (inherited_value, self.slot_name))
                     code.putln("#else")
                     end_pypy_guard = True
