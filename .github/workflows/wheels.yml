@@ -238,13 +238,14 @@ jobs:
       - name: Run tools on wheels
         run: |
           cd ./wheel_check
-          REFNAME="${{ contains(github.ref_name, '"') && 'FAIL' || github.ref_name }}"
+          REFNAME="$GITHUB_REF_NAME"
+          if [[ "$REFNAME" == *'"'* ]]; then REFNAME=FAIL; fi
           VERSION="${REFNAME#cython-}"
           VERSION="${VERSION%%-*}"
 
           ERRORS=0
           for filename in *.whl; do
-            if [[ "${{ github.ref_type }}" == 'tag' ]]; then
+            if [[ "$GITHUB_REF_TYPE" == 'tag' ]]; then
               [[ -z "${filename##cython-${VERSION}-*}" ]] || ERRORS=$((ERRORS + 1))
             fi
 

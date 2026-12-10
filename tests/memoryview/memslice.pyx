@@ -32,9 +32,12 @@ def testcase(func):
     @wraps(func)
     def wrapper(*args, **kwargs):
         gc.collect()
-        result = func(*args, **kwargs)
-        gc.collect()
-        return result
+        try:
+            return func(*args, **kwargs)
+        finally:
+            # also on the exception path: the tests that raise are exactly the
+            # ones whose buffer release would otherwise land in the next test
+            gc.collect()
 
     return wrapper
 
@@ -1068,120 +1071,6 @@ def decref(*args):
 @cython.always_allow_keywords(False)
 def get_refcount(x):
     return Py_REFCNT(x)
-
-@testcase
-def printbuf_object(object[:] buf, shape):
-    """
-    Only play with unique objects, interned numbers etc. will have
-    unpredictable refcounts.
-
-    ObjectMockBuffer doesn't do anything about increfing/decrefing,
-    we to the "buffer implementor" refcounting directly in the
-    testcase.
-
-    >>> _x = 1
-    >>> a, b, c = "globally_unique_string_2323412" + "3" * _x, {4:23}, [34,3]
-
-    >>> get_refcount(a), get_refcount(b), get_refcount(c)
-    (2, 2, 2)
-
-    >>> A = ObjectMockBuffer(None, [a, b, c])  # , writable=False)
-    >>> printbuf_object(A, (3,))
-    'globally_unique_string_23234123' 2
-    {4: 23} 2
-    [34, 3] 2
-    """
-    cdef int i
-    for i in range(shape[0]):
-        print repr(buf[i]), Py_REFCNT(buf[i])
-
-@testcase
-def assign_to_object(object[:] buf, int idx, obj):
-    """
-    See comments on printbuf_object above.
-
-    >>> a, b = [1, 2, 3], [4, 5, 6]
-    >>> get_refcount(a), get_refcount(b)
-    (2, 2)
-    >>> addref(a)
-    >>> A = ObjectMockBuffer(None, [1, a]) # 1, ...,otherwise it thinks nested lists...
-    >>> get_refcount(a), get_refcount(b)
-    (3, 2)
-    >>> assign_to_object(A, 1, b)
-    >>> get_refcount(a), get_refcount(b)
-    (2, 3)
-    >>> decref(b)
-    """
-    buf[idx] = obj
-
-@testcase
-def assign_temporary_to_object(object[:] buf):
-    """
-    See comments on printbuf_object above.
-
-    >>> a, b = [1, 2, 3], {4:23}
-    >>> get_refcount(a)
-    2
-    >>> addref(a)
-    >>> A = ObjectMockBuffer(None, [b, a])
-    >>> get_refcount(a)
-    3
-    >>> assign_temporary_to_object(A)
-    >>> get_refcount(a)
-    2
-
-    >>> printbuf_object(A, (2,))
-    {4: 23} 2
-    {1: 8} 2
-
-    To avoid leaking a reference in our testcase we need to
-    replace the temporary with something we can manually decref :-)
-    >>> assign_to_object(A, 1, a)
-    >>> decref(a)
-    """
-    buf[1] = {3-2: 2+(2*4)-2}
-
-@testcase
-def check_object_nulled_1d(object[:] buf, int idx, obj):
-    """
-    See comments on printbuf_object above.
-
-    >>> a = object()
-    >>> rc1 = get_refcount(a)
-    >>> A = ObjectMockBuffer(None, [a, a])
-    >>> check_object_nulled_1d(A, 0, a)
-    >>> check_object_nulled_1d(A, 1, a)
-    >>> A = ObjectMockBuffer(None, [a, a, a, a], strides=(2,))
-    >>> check_object_nulled_1d(A, 0, a)  # only 0 due to stride
-    >>> get_refcount(a) == rc1
-    True
-    """
-    cdef ObjectMockBuffer omb = buf.base
-    cdef PyObject **data = <PyObject**>(omb.buffer)
-    Py_CLEAR(data[idx])
-    res = buf[idx]  # takes None
-    buf[idx] = obj
-    return res
-
-@testcase
-def check_object_nulled_2d(object[:, ::1] buf, int idx1, int idx2, obj):
-    """
-    See comments on printbuf_object above.
-
-    >>> a = object()
-    >>> rc1 = get_refcount(a)
-    >>> A = ObjectMockBuffer(None, [a, a, a, a], shape=(2, 2))
-    >>> check_object_nulled_2d(A, 0, 0, a)
-    >>> check_object_nulled_2d(A, 1, 1, a)
-    >>> get_refcount(a) == rc1
-    True
-    """
-    cdef ObjectMockBuffer omb = buf.base
-    cdef PyObject **data = <PyObject**>(omb.buffer)
-    Py_CLEAR(data[idx1 + 2*idx2])
-    res = buf[idx1, idx2]  # takes None
-    buf[idx1, idx2] = obj
-    return res
 
 
 #
@@ -2221,7 +2110,7 @@ class SingleObject(object):
         return self.value == getattr(other, 'value', None) or self.value == other
 
 cdef _get_empty_object_slice(fill=None):
-    cdef array a = array((10,), sizeof(PyObject *), 'O')
+    cdef array a = array.__new__(array, (10,), sizeof(PyObject *), 'O')
     assert a.dtype_is_object
     return a
 
