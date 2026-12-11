@@ -88,3 +88,53 @@ def test_nested_fused2():
     cdef map[long, double] mld = { 0: 0.0 }
     print map_of_fused(mif)
     print map_of_fused(mld)
+
+
+cdef extern from *:
+    """
+    template <typename T> T fused_cpp_default() { return T(); }
+    template <typename T> T fused_cpp_identity(T value) { return value; }
+    template <typename T, typename U> U fused_cpp_second(T a, U b) { return b; }
+    """
+    T fused_cpp_default[T]()
+    T fused_cpp_identity[T](T)
+    U fused_cpp_second[T, U](T, U)
+
+cdef template_func_no_args(cython.numeric x):
+    return cython.typeof(fused_cpp_default[cython.numeric]()), x + fused_cpp_default[cython.numeric]()
+
+cdef template_func_with_arg(cython.numeric x):
+    return cython.typeof(fused_cpp_identity[cython.numeric](x)), fused_cpp_identity[cython.numeric](x)
+
+cdef template_func_two_fused(cython.integral x, cython.floating y):
+    return cython.typeof(fused_cpp_second[cython.integral, cython.floating](x, y))
+
+cdef class TemplateFuncInMethod:
+    cdef meth(self, cython.numeric x):
+        return cython.typeof(fused_cpp_identity[cython.numeric](x))
+
+def test_fused_template_func_args():
+    """
+    GH issues 6648, 7534, 7535
+    >>> test_fused_template_func_args()
+    ('int', 3)
+    ('double', 2.5)
+    ('int', 3)
+    ('double', 2.5)
+    double
+    float
+    int
+    double
+    """
+    cdef int i = 3
+    cdef long l = 3
+    cdef float f = 2.5
+    cdef double d = 2.5
+    print template_func_no_args(i)
+    print template_func_no_args(d)
+    print template_func_with_arg(i)
+    print template_func_with_arg(d)
+    print template_func_two_fused(i, d)
+    print template_func_two_fused(l, f)
+    print TemplateFuncInMethod().meth(i)
+    print TemplateFuncInMethod().meth(d)
