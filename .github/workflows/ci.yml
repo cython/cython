@@ -27,7 +27,6 @@ env:
 jobs:
   file-changes:
     runs-on: ubuntu-latest
-    if: ${{ github.event_name != 'workflow_dispatch' && github.ref_type != 'tag' }}
     permissions:
       pull-requests: read
     outputs:
@@ -46,6 +45,7 @@ jobs:
       if: ${{ github.event_name == 'push' }}
     - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d  # v4.0.3
       id: filter
+      if: ${{ github.event_name != 'workflow_dispatch' && github.ref_type != 'tag' }}
       with:
         base: ${{ github.ref }}
         filters: |
@@ -435,8 +435,33 @@ jobs:
       no_cython_compile: "1"
 
 
+  ci-on-pyodide:
+    runs-on: ubuntu-latest
+    needs: [ci-early-success, file-changes]
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.file-changes.outputs.ci-changes == 'true' || github.ref_type == 'tag' }}
+
+    # TODO: specifying CFLAGS currently seems to break pyodide's magically applied CFLAGS
+    #env:
+    #  CFLAGS: "-O0 -g"
+
+    steps:
+      - name: Setup python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.14
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run tests
+        run: |
+          pip install pyodide-build setuptools
+          python run_pyodide_tests.py -j8 -vv
+
   ci-success:
-    needs: [file-changes, ci-early-success, ci-all, ci-32bit, ci-typespecs, ci-sharedmodule, ci-module-state, ci-compileall, ci-stdc, ci-lapi, ci-noncpython, ci-arm64]
+    needs: [file-changes, ci-early-success, ci-all, ci-32bit, ci-typespecs, ci-sharedmodule, ci-module-state, ci-compileall, ci-stdc, ci-lapi, ci-noncpython, ci-arm64, ci-on-pyodide]
     if: ${{ !cancelled() }}
     env:
       FAIL: ${{ case(contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'), 1, 0) }}

@@ -1,5 +1,5 @@
 # mode: run
-# tag: perf_hints
+# tag: perf_hints, threads
 
 from nogil_other cimport voidexceptnogil_in_other_pxd
 
