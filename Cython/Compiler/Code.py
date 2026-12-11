@@ -2980,14 +2980,18 @@ class CCodeWriter:
                 self.putln("%s%s;" % (static and "static " or "", decl))
 
         if func_context.should_declare_error_indicator:
-            if self.funcstate.uses_error_indicator:
-                unused = ''
-            else:
-                unused = 'CYTHON_UNUSED '
-            # Initialize these variables to silence compiler warnings
-            self.putln("%sint %s = 0;" % (unused, Naming.lineno_cname))
-            self.putln("%sconst char *%s = NULL;" % (unused, Naming.filename_cname))
-            self.putln("%sint %s = 0;" % (unused, Naming.clineno_cname))
+            self.put_error_indicator_declarations()
+
+    def put_error_indicator_declarations(self):
+        if self.funcstate.uses_error_indicator:
+            unused = ''
+        else:
+            unused = 'CYTHON_UNUSED '
+        # Initialize these variables to silence compiler warnings
+        self.putln("%sint %s = 0;" % (unused, Naming.lineno_cname))
+        self.putln("%sconst char *%s = NULL;" % (unused, Naming.filename_cname))
+        self.putln("%sint %s = 0;" % (unused, Naming.clineno_cname))
+
 
     def put_generated_by(self):
         self.putln(Utils.GENERATED_BY_MARKER)
@@ -3280,15 +3284,14 @@ class CCodeWriter:
             variable = '__pyx_gilstate_save'
         self.putln("__Pyx_PyGILState_Release(%s);" % variable)
 
-    def put_acquire_freethreading_lock(self):
-        self.putln("#if CYTHON_COMPILING_IN_CPYTHON_FREETHREADING")
-        self.putln(f"PyMutex_Lock(&{Naming.parallel_freethreading_mutex});")
+    def begin_error_freethreading_critical_block(self):
+        self.putln("#if defined(_OPENMP) && CYTHON_COMPILING_IN_CPYTHON_FREETHREADING")
+        self.putln(f"#pragma omp critical({Naming.parallel_freethreading_critical_block})")
         self.putln("#endif")
+        self.begin_block()
 
-    def put_release_freethreading_lock(self):
-        self.putln("#if CYTHON_COMPILING_IN_CPYTHON_FREETHREADING")
-        self.putln(f"PyMutex_Unlock(&{Naming.parallel_freethreading_mutex});")
-        self.putln("#endif")
+    def end_error_freethreading_critical_block(self):
+        self.end_block()
 
     def put_acquire_gil(self, variable=None, unknown_gil_state=True):
         """
@@ -3555,6 +3558,28 @@ class CCodeWriter:
     def putln_openmp(self, string):
         self.putln("#ifdef _OPENMP")
         self.putln(string)
+        self.putln("#endif /* _OPENMP */")
+
+    def putln_openmp_atomic(self, mode):
+        # By default MSVC uses OpenMP 2.0 style atomics where only "update"
+        # operations are supported and you don't specify the mode.
+        # For those use "flush" to get the reads and writes to work
+        # cross-thread. This won't pass sanitizers, but works and would
+        # have been the expectation when OpenMP 2.0 was released.
+        # With /openmp:llvm MSVC does support a lot more but there does not
+        # seem to be a macro to detect this.
+        self.putln("#if defined(_OPENMP) && (defined(_MSC_VER) || _OPENMP <= 200203)")
+        if mode == "read":
+            self.putln("#pragma omp flush")
+        elif mode == "update":
+            self.putln("#pragma omp atomic")
+        else:
+            # We don't current use "write" - that would require a flush after the
+            # atomic operation (i.e. a context manager) - or "capture" which we
+            # probably can't do correctly with MSVC/OpenMP 2.0.
+            assert False, mode
+        self.putln("#elif defined(_OPENMP)")
+        self.putln(f"#pragma omp atomic {mode}")
         self.putln("#endif /* _OPENMP */")
 
     def undef_builtin_expect(self, cond):

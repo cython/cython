@@ -68,9 +68,9 @@ jobs:
           SANITIZER_CFLAGS=""
           CONFIGURE_ARGS=""
           EXTRA_CONFIGURE_CFLAGS=""
-          EXCLUDE="run[.] memoryview[.] --no-examples"
-          # TODO: Fix this. Blocks indefinitely on clang (https://github.com/cython/cython/issues/8129).
-          EXCLUDE="$EXCLUDE -x parallel_with_gil"
+          TEST_SELECTION="run[.] memoryview[.]"
+          # TODO: Fix parallel_with_gil. Blocks indefinitely on clang (https://github.com/cython/cython/issues/8129).
+          EXCLUDE="--no-examples -x parallel_with_gil"
           if [[ "$INPUT_SANITIZE" == *"address"* ]]; then
             CONFIGURE_ARGS="$CONFIGURE_ARGS --with-address-sanitizer --without-pymalloc"
             SANITIZER_CFLAGS="$SANITIZER_CFLAGS -fsanitize=address"
@@ -102,13 +102,11 @@ jobs:
             else
               TSAN_SUPPRESSIONS="${GITHUB_WORKSPACE}/cpython_main/Tools/tsan/suppressions.txt"
             fi
+            EXCLUDE="$EXCLUDE --excludefile tests/tsan_bugs.txt"
             if [[ "${GITHUB_LABEL_NAME}" != "full_sanitizers" ]]; then
               # For thread sanitizer run on a much smaller list of tests
-              EXCLUDE="tag:threads"
+              TEST_SELECTION="tag:threads"
             fi
-            EXCLUDE="$EXCLUDE --excludefile tests/tsan_bugs.txt"
-            # TODO: Fix this. Currently our OpenMP code is producing thread sanitizer warnings.
-            EXCLUDE="$EXCLUDE -x tag:openmp"
             echo "TSAN_OPTIONS=suppressions=$TSAN_SUPPRESSIONS ignore_noninstrumented_modules=1 log_path=${{ github.workspace }}/san_log" >> $GITHUB_ENV
 
             echo "OMP_TOOL_LIBRARIES=$(realpath "$(clang -print-file-name=libarcher.so)")" >> $GITHUB_ENV
@@ -117,7 +115,7 @@ jobs:
           fi
           # Even running Python like this is slow, so only run a subset of tests
           # (i.e. compile-only tests tell us nothing)
-          echo "EXCLUDE=$EXCLUDE --no-refnanny" >> $GITHUB_ENV
+          echo "EXCLUDE=$TEST_SELECTION $EXCLUDE --no-refnanny" >> $GITHUB_ENV
           # https://github.com/google/sanitizers/issues/934
           echo "LD_PRELOAD=$(realpath "$(clang -print-file-name=libstdc++.so)")" >> $GITHUB_ENV
           echo "CONFIGURE_ARGS=$CONFIGURE_ARGS" >> $GITHUB_ENV

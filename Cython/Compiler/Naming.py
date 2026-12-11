@@ -175,7 +175,7 @@ exc_value_name  = pyrex_prefix + "exc_value"
 exc_tb_name     = pyrex_prefix + "exc_tb"
 exc_lineno_name = pyrex_prefix + "exc_lineno"
 
-parallel_freethreading_mutex = pyrex_prefix + "parallel_freethreading_mutex"
+parallel_freethreading_critical_block = pyrex_prefix + "parallel_freethreading_critical_block"
 parallel_exc_type = pyrex_prefix + "parallel_exc_type"
 parallel_exc_value = pyrex_prefix + "parallel_exc_value"
 parallel_exc_tb = pyrex_prefix + "parallel_exc_tb"
@@ -183,6 +183,7 @@ parallel_filename = pyrex_prefix + "parallel_filename"
 parallel_lineno = pyrex_prefix + "parallel_lineno"
 parallel_clineno = pyrex_prefix + "parallel_clineno"
 parallel_why = pyrex_prefix + "parallel_why"
+parallel_why_private = pyrex_prefix + "parallel_why_private"
 parallel_loop_threadstate = pyrex_prefix + "parallel_loop_threadstate"
 
 # Python itself used _Py_cs so loosely follow that convention
