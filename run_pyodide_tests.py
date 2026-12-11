@@ -27,29 +27,29 @@ def run_compilation_step(runtests_args):
     print_stderr()
 
     pyodide_build_env.ensure_emscripten()
-    pyodide_env = pyodide_pypabuild.get_build_env(
-        os.environ,
-        pkgname="dummy_pkg",
-        cflags="",
-        cxxflags="",
-        ldflags="",
-        target_install_dir="dummy_install_dir",
-        exports="").__enter__()
-    # BUILD_ENV_SCRIPTS_DIR is hopefully unused by our tests but checked by
-    # the pyodide compiler wrapper.
-    pyodide_env.setdefault('BUILD_ENV_SCRIPTS_DIR', '')
-    result = subprocess.run(
-        [
-            sys.executable,
-            os.path.join(os.path.split(__file__)[0], "runtests.py"),
-            *runtests_args,
-            "--stages", "cython", "c",
-            *EXCLUSION_ARGS,
-            # We need to leave the compiled files for the second call in Pyodide-proper
-            "--no-cleanup", "--no-cleanup-sharedlib"
-        ],
-        env=pyodide_env
-    )
+    with pyodide_pypabuild.get_build_env(
+            os.environ,
+            pkgname="dummy_pkg",
+            cflags="",
+            cxxflags="",
+            ldflags="",
+            target_install_dir="dummy_install_dir",
+            exports="") as pyodide_env:
+        # BUILD_ENV_SCRIPTS_DIR is hopefully unused by our tests but checked by
+        # the pyodide compiler wrapper.
+        pyodide_env.setdefault('BUILD_ENV_SCRIPTS_DIR', '')
+        result = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(os.path.split(__file__)[0], "runtests.py"),
+                *runtests_args,
+                "--stages", "cython", "c",
+                *EXCLUSION_ARGS,
+                # We need to leave the compiled files for the second call in Pyodide-proper
+                "--no-cleanup", "--no-cleanup-sharedlib"
+            ],
+            env=pyodide_env
+        )
     if result.returncode:
         exit(result.returncode)
 
