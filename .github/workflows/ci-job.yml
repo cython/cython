@@ -118,6 +118,15 @@ jobs:
         with:
           python-version-file: .python-versions
 
+      - name: Setup native Python if needed
+        # It seems like Meson (to build Numpy) needs the native Python to also
+        # be installed. 
+        if ${{ inputs.architecture == 'x86' && startsWith(inputs.os, 'Windows') }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python-version }}
+          freethreaded: ${{ inputs.freethreaded }}
+
       - name: Setup python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
