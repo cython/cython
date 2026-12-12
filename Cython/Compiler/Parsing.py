@@ -2246,10 +2246,42 @@ def p_except_clause(s: PyrexScanner):
             exc_type = exc_type.args
         else:
             exc_type = [exc_type]
-        # Don't allow old , syntax at all for except*
-        if not is_except_star and s.sy == ',' or (
-                s.sy == 'IDENT' and s.systring == 'as'
-                and s.context.language_level == 2):
+        pep_758 = s.context.enable_future_pep_758_exception_syntax
+        if s.sy == ',' and s.context.language_level == 2 and not is_except_star and not pep_758:
+            # Python 2: "except E, target:" means "except E as target:".
+            # (The old , syntax was never allowed for except*.)
+            s.next()
+            exc_value = p_test(s)
+        elif s.sy == ',':
+            # PEP 758: "except A, B:" means "except (A, B):".
+            comma_pos = s.position()
+            more_types = []
+            trailing_comma = False
+            while s.sy == ',':
+                s.next()
+                if s.sy == ':' or s.sy == 'IDENT' and s.systring == 'as':
+                    trailing_comma = True
+                    break
+                more_types.append(p_test(s))
+            if s.sy == 'IDENT' and s.systring == 'as':
+                s.error("multiple exception types must be parenthesized when using 'as'")
+            if not trailing_comma and not is_except_star and not pep_758:
+                if len(more_types) > 1:
+                    # "except A, B:" keeps its Python 2 meaning below, so accepting
+                    # "except A, B, C:" would make two types a special case.
+                    s.error("multiple exception types must be parenthesized", pos=comma_pos)
+                # "except E, target:" is ambiguous with Python 2's syntax and keeps
+                # its Python 2 meaning for now, unless the
+                # enable_future_pep_758_exception_syntax directive is set.
+                warning(
+                    comma_pos,
+                    "Using a Python-2 style except clause with language_level 3. "
+                    "This will be interpreted as a list of exceptions in a future release.",
+                    2)
+                exc_value = more_types[0]
+            else:
+                exc_type.extend(more_types)
+        elif s.sy == 'IDENT' and s.systring == 'as' and s.context.language_level == 2:
             s.next()
             exc_value = p_test(s)
         elif s.sy == 'IDENT' and s.systring == 'as':
@@ -4217,6 +4249,9 @@ def p_compiler_directive_comments(s: PyrexScanner) -> dict:
                 s.context.set_language_level(new_directives['language_level'])
             if 'legacy_implicit_noexcept' in new_directives:
                 s.context.legacy_implicit_noexcept = new_directives['legacy_implicit_noexcept']
+            if 'enable_future_pep_758_exception_syntax' in new_directives:
+                s.context.enable_future_pep_758_exception_syntax = (
+                    new_directives['enable_future_pep_758_exception_syntax'])
 
 
             result.update(new_directives)
