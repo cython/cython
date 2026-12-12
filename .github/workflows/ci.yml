@@ -212,7 +212,7 @@ jobs:
       os: windows-2022
       python-version: "3.x"
       # Keep the number of extra tests to a minimum (because very few people really use 32 bit)
-      # so only run C++ on the basis that it's usually pickie
+      # so only run C++ on the basis that it's usually picky
       backend: "cpp"
       architecture: "x86"
 
