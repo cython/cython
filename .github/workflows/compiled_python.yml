@@ -40,13 +40,17 @@ jobs:
 
       - name: Set compiler
         if: ${{inputs.compiler}}
+        env:
+          INPUT_COMPILER: ${{inputs.compiler}}
+          INPUT_CPP_COMPILER: ${{inputs.cpp_compiler}}
+          INPUT_SANITIZE: ${{inputs.sanitize}}
         run: |
-          CC=${{inputs.compiler}}
-          CXX=${{inputs.cpp_compiler}}
+          CC=$INPUT_COMPILER
+          CXX=$INPUT_CPP_COMPILER
           echo EXTERNAL_OVERRIDE_CC=1 >> $GITHUB_ENV
           clangv=$($CC -v 2> >(grep "clang version"))
           echo $clangv
-          if [[ $clangv == *"version 18"* && "${{inputs.sanitize}}" == *"thread"* ]]; then
+          if [[ $clangv == *"version 18"* && "$INPUT_SANITIZE" == *"thread"* ]]; then
               # Python uses clang-17 instead of 18 because of bugs so do the same
               CC=clang-17
               CXX=clang-17
@@ -67,18 +71,18 @@ jobs:
           EXCLUDE="run[.] memoryview[.] --no-examples"
           # TODO: Fix this. Blocks indefinitely on clang (https://github.com/cython/cython/issues/8129).
           EXCLUDE="$EXCLUDE -x parallel_with_gil"
-          if [[ "${{inputs.sanitize}}" == *"address"* ]]; then
+          if [[ "$INPUT_SANITIZE" == *"address"* ]]; then
             CONFIGURE_ARGS="$CONFIGURE_ARGS --with-address-sanitizer --without-pymalloc"
             SANITIZER_CFLAGS="$SANITIZER_CFLAGS -fsanitize=address"
             echo "ASAN_OPTIONS=detect_leaks=false log_path=${{ github.workspace }}/san_log" >> $GITHUB_ENV
           fi
           # TODO - memory sanitizer requires rebuilding almost all of CPython's dependencies
           # with memory sanitizer too, so isn't really usable for us.
-          if [[ "${{inputs.sanitize}}" == *"memory"* ]]; then
+          if [[ "$INPUT_SANITIZE" == *"memory"* ]]; then
             CONFIGURE_ARGS="$CONFIGURE_ARGS --with-memory-sanitizer"
             SANITIZER_CFLAGS="$SANITIZER_CFLAGS -fsanitize=memory"
           fi
-          if [[ "${{inputs.sanitize}}" == *"undefined"* ]]; then
+          if [[ "$INPUT_SANITIZE" == *"undefined"* ]]; then
             CONFIGURE_ARGS="$CONFIGURE_ARGS --with-undefined-behavior-sanitizer"
             # We call functions through slightly incorrect pointer types a lot so disable this check for now for now
             EXTRA_CONFIGURE_CFLAGS="$EXTRA_CONFIGURE_CFLAGS -fno-sanitize=function"
@@ -88,10 +92,10 @@ jobs:
             EXCLUDE="$EXCLUDE --excludefile tests/ubsan_bugs.txt"
             echo "UBSAN_OPTIONS=log_path=${{ github.workspace }}/san_log" >> $GITHUB_ENV
           fi
-          if [[ "${{inputs.sanitize}}" == *"thread"* ]]; then
+          if [[ "$INPUT_SANITIZE" == *"thread"* ]]; then
             CONFIGURE_ARGS="$CONFIGURE_ARGS --with-thread-sanitizer"
             SANITIZER_CFLAGS="$SANITIZER_CFLAGS -fsanitize=thread"
-            if [[ "${{inputs.sanitize}}" == *"freethreading"* ]]; then
+            if [[ "$INPUT_SANITIZE" == *"freethreading"* ]]; then
               echo "PYTHON_VERSION=3.xt-dev" >> $GITHUB_ENV
               CONFIGURE_ARGS="$CONFIGURE_ARGS --disable-gil"
               TSAN_SUPPRESSIONS="${GITHUB_WORKSPACE}/cpython_main/Tools/tsan/suppressions_free_threading.txt"
@@ -121,6 +125,7 @@ jobs:
           echo "EXTRA_CONFIGURE_CFLAGS=$EXTRA_CONFIGURE_CFLAGS" >> $GITHUB_ENV
         env:
           GITHUB_LABEL_NAME: ${{ github.event.label.name }}
+          INPUT_SANITIZE: ${{inputs.sanitize}}
 
       - name: Install build dependencies
         run: |
