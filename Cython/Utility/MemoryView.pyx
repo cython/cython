@@ -706,7 +706,7 @@ cdef class memoryview:
 
 @cname('__pyx_memoryview_new')
 cdef memoryview_cwrapper(object o, int flags, bint dtype_is_object, const __Pyx_TypeInfo *typeinfo):
-    cdef memoryview result = memoryview(o, flags, dtype_is_object)
+    cdef memoryview result = memoryview.__new__(memoryview, o, flags, dtype_is_object)
     result.typeinfo = typeinfo
     return result
 
