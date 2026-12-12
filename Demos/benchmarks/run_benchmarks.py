@@ -54,7 +54,7 @@ def mean(values: list):
 def run(command, cwd=None, pythonpath=None, c_macros=None, tmp_dir=None, unset_lang=False, capture_stderr=True):
     env = os.environ.copy()
     if pythonpath:
-        env['PYTHONPATH'] = pythonpath
+        env['PYTHONPATH'] = str(pythonpath)
     if c_macros:
         env['CFLAGS'] = env.get('CFLAGS', '') + " " + ' '.join(f" -D{macro}" for macro in c_macros)
     if tmp_dir:
