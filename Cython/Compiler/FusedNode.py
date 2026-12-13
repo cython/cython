@@ -595,7 +595,7 @@ class FusedCFuncDefNode(StatListNode):
                 # PROCESSING ARGUMENT {arg_tuple_idx}
                 if {'False and ' if arg.kw_only else ''}{arg_tuple_idx} < arg_count:
                     arg = (<tuple>args)[{arg_tuple_idx}]
-                elif kwargs is not None and '{arg.name}' in <dict>kwargs:
+                elif {'False and ' if arg.pos_only else ''} kwargs is not None and '{arg.name}' in <dict>kwargs:
                     arg = (<dict>kwargs)['{arg.name}']
                 else:
             """
