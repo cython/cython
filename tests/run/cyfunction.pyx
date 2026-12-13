@@ -3,6 +3,7 @@
 # tag: cyfunction
 
 import platform
+import weakref
 cimport cython
 
 from functools import wraps, update_wrapper
@@ -427,6 +428,22 @@ def test_fused_module(cython.numeric arg):
     then we don't run the tests, and never find out about the failure!
     """
     pass
+
+
+def test_weakref():
+    """
+    >>> test_weakref()() == test_weakref
+    True
+    """
+    return weakref.ref(test_weakref)
+
+
+def test_weakref_fused(cython.numeric dummy_arg):
+    """
+    >>> test_weakref_fused(0.0)() == test_weakref_fused
+    True
+    """
+    return weakref.ref(test_weakref_fused)
 
 
 def to_be_wrapped(a: int, b: float):
