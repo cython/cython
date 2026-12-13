@@ -14,6 +14,7 @@ def shift_double_twice(double x):
     TypeError: unsupported operand type(s) for >>=: 'float' and 'int'
     """
     i = x
+    assert type(i) is float, type(i)
     i >>= 1
     i >>= 1
     return i
@@ -25,7 +26,8 @@ def shift_power_in_loop(int n):
     Traceback (most recent call last):
     TypeError: unsupported operand type(s) for >>=: 'float' and 'int'
     """
-    i = 2 ** n  # inferred as double
+    i = 2 ** n  # 2 ** n is double
+    assert type(i) is float, type(i)
     while i:
         i >>= 1
     return i
@@ -38,6 +40,7 @@ def or_double(double x):
     TypeError: unsupported operand type(s) for |=: 'float' and 'int'
     """
     i = x
+    assert type(i) is float, type(i)
     i |= 1
     i |= 2
     return i
@@ -49,6 +52,7 @@ def shift_inferred_type(double x):
     'Python object'
     """
     i = x
+    assert type(i) is float, type(i)
     if x > 10:
         i >>= 1
         i >>= 1
