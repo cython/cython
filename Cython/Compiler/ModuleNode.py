@@ -263,6 +263,12 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
 
         extend_if_not_in(self.scope.included_files, scope.included_files)
 
+    def runtime_module_name(self):
+        # Packages are imported as "pkg", not as "pkg.__init__".
+        if self.full_module_name.endswith('.__init__'):
+            return EncodedString(self.full_module_name[:-len('.__init__')])
+        return self.full_module_name
+
     def merge_scope(self, scope, internalise_c_class_entries=True):
         # Ensure that we don't generate import code for these entries!
         for entry in scope.c_class_entries:
@@ -3071,7 +3077,7 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
 
         classname = scope.class_name.as_c_string_literal()
         code.putln("static PyType_Spec %s_spec = {" % ext_type.typeobj_cname)
-        code.putln('"%s.%s",' % (self.full_module_name, classname.replace('"', '')))
+        code.putln('"%s.%s",' % (self.runtime_module_name(), classname.replace('"', '')))
         code.putln("sizeof(%s)," % objstruct)
         code.putln("0,")
         code.putln("%s," % TypeSlots.get_slot_by_name("tp_flags", scope.directives).slot_code(scope))
@@ -3095,7 +3101,7 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
         classname = scope.class_name.as_c_string_literal()
         code.putln(
             '"%s."%s, /*tp_name*/' % (
-                self.full_module_name,
+                self.runtime_module_name(),
                 classname))
         if type.typedef_flag:
             objstruct = type.objstruct_cname
@@ -3806,10 +3812,7 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
             code.putln("}")
 
         # CPython may not have put us into sys.modules yet, but relative imports and reimports require it
-        fq_module_name = self.full_module_name
-        if fq_module_name.endswith('.__init__'):
-            fq_module_name = EncodedString(fq_module_name[:-len('.__init__')])
-        fq_module_name_cstring = fq_module_name.as_c_string_literal()
+        fq_module_name_cstring = self.runtime_module_name().as_c_string_literal()
         code.putln("{")
         code.putln("PyObject *modules = PyImport_GetModuleDict(); %s" %
                    code.error_goto_if_null("modules", self.pos))
