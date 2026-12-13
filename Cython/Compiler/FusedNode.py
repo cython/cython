@@ -589,10 +589,11 @@ class FusedCFuncDefNode(StatListNode):
         return normal_types, buffer_types, pythran_types, has_object_fallback
 
     def _unpack_argument(self, pyx_code, arg, arg_tuple_idx, min_positional_args, default_idx, env):
+        # kw_only is handled explicitly but pos_only isn't because it should be filtered by the wrapper.
         pyx_code.put_chunk(
             f"""
                 # PROCESSING ARGUMENT {arg_tuple_idx}
-                if {arg_tuple_idx} < arg_count:
+                if {'False and ' if arg.kw_only else ''}{arg_tuple_idx} < arg_count:
                     arg = (<tuple>args)[{arg_tuple_idx}]
                 elif kwargs is not None and '{arg.name}' in <dict>kwargs:
                     arg = (<dict>kwargs)['{arg.name}']
