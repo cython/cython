@@ -191,8 +191,9 @@ underlying array to exactly the requested amount.
 
             cdef int resize_smart(array.array self, Py_ssize_t n) except -1
 
-Efficient for small increments; uses growth pattern that delivers
-amortized linear-time appends.
+Efficient for small increments. By allocating extra space when the array
+grows, ``resize_smart`` supports appending one element at a time in amortized
+constant time per append, or linear time for *n* appends to an empty array.
 
 ----
 
