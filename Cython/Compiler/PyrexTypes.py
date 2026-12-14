@@ -2734,14 +2734,25 @@ def _load_overflow_base(env):
 class CAnonEnumType(CIntType):
 
     is_enum = 1
+    to_py_function = "__Pyx_PyLong_From_AnonEnum"
 
     def sign_and_name(self):
         return 'int'
 
     def specialization_name(self):
-        # ensure that the to/from Python functions don't conflict with
-        # "int"
+        # Keep the Python-to-C conversion distinct from "int".
         return '__pyx_anon_enum'
+
+    def create_to_py_utility_code(self, env):
+        c_longlong_type.create_to_py_utility_code(env)
+        c_ulonglong_type.create_to_py_utility_code(env)
+        env.use_utility_code(TempitaUtilityCode.load_cached(
+            "CAnonEnumToPy", "TypeConversion.c",
+            context={
+                "SIGNED_TO_PY": c_longlong_type.to_py_function,
+                "UNSIGNED_TO_PY": c_ulonglong_type.to_py_function,
+            }))
+        return True
 
 
 class CReturnCodeType(CIntType):

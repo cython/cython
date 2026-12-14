@@ -6,6 +6,10 @@
 
 >>> ONE, TEN, HUNDRED
 (1, 10, 100)
+>>> EXTERN_UINT32_MAX, EXTERN_UINT64_MAX, EXTERN_INT64_MIN
+(4294967295, 18446744073709551615, -9223372036854775808)
+>>> python_values_from_extern_enums()
+(4294967295, 18446744073709551615, -9223372036854775808)
 >>> THOUSAND        # doctest: +ELLIPSIS
 Traceback (most recent call last):
 NameError: ...name 'THOUSAND' is not defined
@@ -83,6 +87,15 @@ cdef extern from *:
 
     cdef enum: # ExternSecretPyx
         THOUSAND "1000"
+
+cdef extern from "<stdint.h>":
+    cpdef enum:
+        EXTERN_UINT32_MAX "UINT32_MAX"
+        EXTERN_UINT64_MAX "UINT64_MAX"
+        EXTERN_INT64_MIN "INT64_MIN"
+
+def python_values_from_extern_enums():
+    return EXTERN_UINT32_MAX, EXTERN_UINT64_MAX, EXTERN_INT64_MIN
 
 cpdef enum:
     # Anonymous enum values should appear in the module namespace.
