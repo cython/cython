@@ -2744,6 +2744,7 @@ class CClassScope(ClassScope):
         return entry
 
     def declare_property(self, name, doc, pos, ctype=None, property_scope=None):
+        name = self.mangle_class_private_name(name)
         entry = self.lookup_here(name)
         if entry is None:
             entry = self.declare(name, name, py_object_type if ctype is None else ctype, pos, 'private')
