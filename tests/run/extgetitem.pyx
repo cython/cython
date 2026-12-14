@@ -141,6 +141,7 @@ class GetItemExtCollectionTypeMappingObj:
         print("get", x)
 
 
+@cython.collection_type("sequence")
 @cython.cclass
 class GetItemExtSequenceSmallInt:
     """
@@ -148,7 +149,7 @@ class GetItemExtSequenceSmallInt:
     >>> s[1]
     get 1
     >>> implements_slot(s, 'mp_subscript')
-    True
+    False
     >>> implements_slot(s, 'sq_item')
     True
     """
@@ -156,6 +157,23 @@ class GetItemExtSequenceSmallInt:
         print("get", x)
 
 
+@cython.cclass
+class GetItemExtSequenceBigInt:
+    """
+    >>> s = GetItemExtSequenceBigInt()
+    >>> s[1]
+    1
+    >>> s[sys.maxsize+10] == (sys.maxsize+10)
+    True
+    >>> implements_slot(s, 'mp_subscript')
+    True
+    >>> implements_slot(s, 'sq_item')
+    True
+    """
+    def __getitem__(self, x: cython.size_t):
+        return x
+
+
 _WARNINGS = """
-155:26: Smaller index type 'int' than 'Py_ssize_t' may get truncated in sequence protocol
+156:26: Smaller index type 'int' than 'Py_ssize_t' may get truncated in sequence protocol
 """

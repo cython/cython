@@ -169,6 +169,7 @@ class DelItemExtCollectionTypeMppingObj:
         print(i)
 
 
+@cython.collection_type('sequence')
 @cython.cclass
 class DelItemExtSequenceSmallInt:
     """
@@ -180,7 +181,7 @@ class DelItemExtSequenceSmallInt:
     2
 
     >>> implements_slot(s, 'mp_ass_subscript')
-    True
+    False
     >>> implements_slot(s, 'sq_ass_item')
     True
     """
@@ -188,6 +189,32 @@ class DelItemExtSequenceSmallInt:
         print(i)
 
 
+@cython.cclass
+class DelItemExtSequenceBigInt:
+    """
+    >>> s = DelItemExtSequenceBigInt()
+    >>> s[2] = 4
+    Traceback (most recent call last):
+    NotImplementedError: Subscript assignment not supported by extdelitem.DelItemExtSequenceBigInt
+    >>> del s[2]
+    >>> s.deleted
+    2
+    >>> del s[sys.maxsize+10]
+    >>> s.deleted == sys.maxsize+10
+    True
+
+    >>> implements_slot(s, 'mp_ass_subscript')
+    True
+    >>> implements_slot(s, 'sq_ass_item')
+    True
+    """
+
+    deleted: object = None 
+
+    def __delitem__(self, i: cython.size_t):
+        print(i)
+
+
 _WARNINGS = """
-187:26: Smaller index type 'int' than 'Py_ssize_t' may get truncated in sequence protocol
+188:26: Smaller index type 'int' than 'Py_ssize_t' may get truncated in sequence protocol
 """
