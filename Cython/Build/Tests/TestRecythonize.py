@@ -4,14 +4,21 @@ import tempfile
 import time
 
 import Cython.Build.Dependencies
+from Cython.Compiler.Main import Context
+from Cython.Compiler.Options import (CompilationOptions, default_options,
+    get_directive_defaults)
 import Cython.Utils
 from Cython.TestUtils import CythonTest
 
 
 def fresh_cythonize(*args, **kwargs):
     Cython.Utils.clear_function_caches()
-    Cython.Build.Dependencies._dep_tree = None  # discard method caches
     Cython.Build.Dependencies.cythonize(*args, **kwargs)
+
+def create_dependency_tree_on_empty_context():
+    ctx = Context(["."], get_directive_defaults(),
+                          options=CompilationOptions(default_options))
+    return Cython.Build.Dependencies.create_dependency_tree(ctx)
 
 class TestRecythonize(CythonTest):
 
@@ -35,7 +42,7 @@ class TestRecythonize(CythonTest):
         a_pxd = os.path.join(src_dir, 'a.pxd')
         a_pyx = os.path.join(src_dir, 'a.pyx')
         a_c = os.path.join(src_dir, 'a.c')
-        dep_tree = Cython.Build.Dependencies.create_dependency_tree()
+        dep_tree = create_dependency_tree_on_empty_context()
 
         with open(a_pxd, 'w') as f:
             f.write('cdef int value\n')
@@ -77,7 +84,7 @@ class TestRecythonize(CythonTest):
         a_pxd = os.path.join(src_dir, 'a.pxd')
         a_py = os.path.join(src_dir, 'a.py')
         a_c = os.path.join(src_dir, 'a.c')
-        dep_tree = Cython.Build.Dependencies.create_dependency_tree()
+        dep_tree = create_dependency_tree_on_empty_context()
 
         with open(a_pxd, 'w') as f:
             f.write('cdef int value\n')
@@ -119,7 +126,7 @@ class TestRecythonize(CythonTest):
         a_pyx = os.path.join(src_dir, 'a.pyx')
         b_pyx = os.path.join(src_dir, 'b.pyx')
         b_c = os.path.join(src_dir, 'b.c')
-        dep_tree = Cython.Build.Dependencies.create_dependency_tree()
+        dep_tree = create_dependency_tree_on_empty_context()
 
         with open(a_pxd, 'w') as f:
             f.write('cdef int value\n')
@@ -170,7 +177,7 @@ class TestRecythonize(CythonTest):
         b_pxd = os.path.join(src_dir, 'b.pxd')
         b_py = os.path.join(src_dir, 'b.py')
         b_c = os.path.join(src_dir, 'b.c')
-        dep_tree = Cython.Build.Dependencies.create_dependency_tree()
+        dep_tree = create_dependency_tree_on_empty_context()
 
         with open(a_pxd, 'w') as f:
             f.write('cdef int value\n')

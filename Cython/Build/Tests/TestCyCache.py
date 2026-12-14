@@ -33,7 +33,6 @@ class TestCyCache(CythonTest):
 
     def fresh_cythonize(self, *args, **kwargs):
         Cython.Utils.clear_function_caches()
-        Cython.Build.Dependencies._dep_tree = None  # discard method caches
         Cython.Build.Dependencies.cythonize(*args, **kwargs)
 
     def fresh_compile(self, *args, **kwargs):

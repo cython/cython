@@ -34,7 +34,6 @@ assert orig_mtime < getmtime("test_file.txt")
 def fresh_cythonize(*args):
     clear_function_caches()
     clear_method_caches(DependencyTree.timestamp)
-    Cython.Build.Dependencies._dep_tree = None
     cythonize(*args)
 
 

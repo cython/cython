@@ -82,6 +82,8 @@ class Context:
         self.utility_pxds = {}  # pxd name -> node tree
         self._interned = {}  # (type(value), value, *key_args) -> interned_value
 
+        self._dep_tree = None  # cached dependency tree
+
         if language_level is not None:
             self.set_language_level(language_level)
 

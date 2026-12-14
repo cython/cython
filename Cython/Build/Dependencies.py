@@ -22,8 +22,7 @@ from ..Utils import (cached_function, cached_method, path_exists,
 from ..Compiler import Errors
 from ..Compiler.Main import Context
 from ..Compiler import Options
-from ..Compiler.Options import (CompilationOptions, default_options,
-    get_directive_defaults)
+from ..Compiler.Options import CompilationOptions, default_options
 
 join_path = cached_function(os.path.join)
 copy_once_if_newer = cached_function(copy_file_to_dir_if_newer)
@@ -696,16 +695,10 @@ class DependencyTree:
             del stack[node]
 
 
-_dep_tree = None
-
-def create_dependency_tree(ctx=None, quiet=False):
-    global _dep_tree
-    if _dep_tree is None:
-        if ctx is None:
-            ctx = Context(["."], get_directive_defaults(),
-                          options=CompilationOptions(default_options))
-        _dep_tree = DependencyTree(ctx, quiet=quiet)
-    return _dep_tree
+def create_dependency_tree(ctx, quiet=False):
+    if ctx._dep_tree is None:
+        ctx._dep_tree = DependencyTree(ctx, quiet=quiet)
+    return ctx._dep_tree
 
 
 # If this changes, change also docs/src/reference/compilation.rst
