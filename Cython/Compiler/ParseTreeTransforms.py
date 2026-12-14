@@ -4320,6 +4320,8 @@ class TransformBuiltinMethods(EnvTransform):
                 else:
                     node = InterpretCompilerDirectives.unop_method_nodes[function](
                         node.function.pos, operand=node.args[0])
+                    if isinstance(node, ExprNodes.TypeofNode):
+                        node.operand = self.visit(node.operand)
             elif function in InterpretCompilerDirectives.binop_method_nodes:
                 if len(node.args) != 2:
                     error(node.function.pos, "%s() takes exactly two arguments" % function)
