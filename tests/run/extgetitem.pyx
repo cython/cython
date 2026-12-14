@@ -8,6 +8,7 @@ import sys
 
 from cpython.object cimport Py_TYPE
 from cpython.type cimport PyType_GetSlot, Py_mp_subscript, Py_sq_item
+from libc.limits cimport UINT_MAX
 
 IS_CPYTHON = sys.implementation.name == 'cpython'
 
@@ -174,6 +175,23 @@ class GetItemExtSequenceBigInt:
         return x
 
 
+@cython.cclass
+class GetItemExtInt:
+    """
+    >>> s = GetItemExtInt()
+    >>> s[s.max_uint()]  # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+        ...
+    OverflowError: value too large to convert to int
+    """
+    @staticmethod
+    def max_uint():
+        return UINT_MAX
+
+    def __getitem__(self, x: cython.int):
+        print(x)
+
+
 _WARNINGS = """
-156:26: Smaller index type 'int' than 'Py_ssize_t' may get truncated in sequence protocol
+157:26: Smaller index type 'int' than 'Py_ssize_t' may get truncated in sequence protocol
 """
