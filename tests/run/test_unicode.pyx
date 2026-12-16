@@ -2316,10 +2316,10 @@ class UnicodeTest(CommonTest,
         self.assertEqual(str(StrSubclassToStr("bar")), "foo")
         s = str(StrSubclassToStrSubclass("foo"))
         self.assertEqual(s, "foofoo")
-        self.assertIs(type(s), StrSubclassToStrSubclass)
+        self.assertIs(type(s), StrSubclassToStrSubclass if sys.version_info < (3, 16) else str)
         s = StrSubclass(StrSubclassToStrSubclass("foo"))
         self.assertEqual(s, "foofoo")
-        self.assertIs(type(s), StrSubclass)
+        self.assertIs(type(s), StrSubclass if sys.version_info < (3, 16) else str)
 
     def test_unicode_repr(self):
         class s1:
