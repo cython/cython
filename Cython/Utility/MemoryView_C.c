@@ -799,7 +799,7 @@ static int {{set_function}}(const char *itemp, PyObject *obj) {
 
 /* Dimension is indexed with 'start:stop:step' */
 
-{{if can_fail}}if (unlikely({{endif}}__pyx_memoryview_slice_memviewslice(
+{{if error_goto}}if (unlikely({{endif}}__pyx_memoryview_slice_memviewslice(
     &{{dst}},
     {{src}}.shape[{{dim}}], {{src}}.strides[{{dim}}], {{src}}.suboffsets[{{dim}}],
     {{dim}},
@@ -811,7 +811,7 @@ static int {{set_function}}(const char *itemp, PyObject *obj) {
     {{int(have_start)}},
     {{int(have_stop)}},
     {{int(have_step)}},
-    1){{if can_fail}} < 0))
+    1){{if error_goto}} < 0))
 {
     {{error_goto}}
 }{{else}};{{endif}}

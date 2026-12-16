@@ -340,9 +340,8 @@ class MemoryViewSliceBufferEntry(Buffer.BufferEntry):
                     # Out-of-range bounds are clamped, so only a zero step can fail. Using the error label
                     # when it's not needed is costly: each thread of a parallel section then takes the GIL.
                     step = index.step
-                    d['can_fail'] = not step.is_none and not (step.has_constant_result() and step.constant_result)
-                    if d['can_fail']:
-                        d['error_goto'] = code.error_goto(index.pos)
+                    cannot_fail = step.is_none or (step.has_constant_result() and step.constant_result != 0)
+                    d['error_goto'] = None if cannot_fail else code.error_goto(index.pos)
 
                 new_ndim += 1
             else:
