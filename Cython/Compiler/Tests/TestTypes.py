@@ -137,3 +137,86 @@ class TestTypeIdentifiers(TimedTest):
                 func_name, declaration, escaped_value, expected))
             # test that the length has been successfully capped
             self.assertLessEqual(len(escaped_value), 64)
+
+
+class TestQualifierTypes(TimedTest):
+
+    def test_qualifier_type_equality_and_hash(self):
+        const_int_1 = PT.c_const_type(PT.c_int_type)
+        const_int_2 = PT.c_const_type(PT.c_int_type)
+        volatile_int = PT.c_qualifier_type(PT.c_int_type, is_volatile=True)
+        restrict_int = PT.c_qualifier_type(PT.c_int_type, is_restrict=True)
+        const_volatile_int_1 = PT.c_qualifier_type(PT.c_int_type, is_const=True, is_volatile=True)
+        const_volatile_int_2 = PT.c_qualifier_type(PT.c_int_type, is_const=1, is_volatile=1)
+        const_long = PT.c_const_type(PT.c_long_type)
+
+        self.assertEqual(const_int_1, const_int_2)
+        self.assertEqual(hash(const_int_1), hash(const_int_2))
+        self.assertEqual(const_volatile_int_1, const_volatile_int_2)
+        self.assertEqual(hash(const_volatile_int_1), hash(const_volatile_int_2))
+
+        self.assertNotEqual(const_int_1, PT.c_int_type)
+        self.assertNotEqual(PT.c_int_type, const_int_1)
+        self.assertNotEqual(const_int_1, volatile_int)
+        self.assertNotEqual(const_int_1, restrict_int)
+        self.assertNotEqual(const_int_1, const_volatile_int_1)
+        self.assertNotEqual(const_int_1, const_long)
+
+        self.assertTrue(const_int_1.same_as(PT.c_int_type))
+        self.assertTrue(PT.c_int_type.same_as(const_int_1))
+
+    def test_ptr_type_qualifier_equality_and_hash(self):
+        const_uchar_ptr = PT.c_ptr_type(PT.c_const_type(PT.c_uchar_type))
+        const_char_ptr = PT.c_ptr_type(PT.c_const_type(PT.c_char_type))
+        volatile_char_ptr = PT.c_ptr_type(PT.c_qualifier_type(PT.c_char_type, is_volatile=True))
+        const_ptr_to_int = PT.c_const_type(PT.c_int_ptr_type)
+        restrict_ptr_to_int = PT.c_qualifier_type(PT.c_int_ptr_type, is_restrict=True)
+
+        self.assertEqual(const_uchar_ptr, PT.c_const_uchar_ptr_type)
+        self.assertEqual(hash(const_uchar_ptr), hash(PT.c_const_uchar_ptr_type))
+        self.assertEqual(const_char_ptr, PT.c_const_char_ptr_type)
+        self.assertEqual(hash(const_char_ptr), hash(PT.c_const_char_ptr_type))
+
+        self.assertNotEqual(PT.c_const_uchar_ptr_type, PT.c_uchar_ptr_type)
+        self.assertNotEqual(PT.c_uchar_ptr_type, PT.c_const_uchar_ptr_type)
+        self.assertNotEqual(PT.c_const_char_ptr_type, PT.c_char_ptr_type)
+        self.assertNotEqual(PT.c_char_ptr_type, PT.c_const_char_ptr_type)
+        self.assertNotEqual(const_char_ptr, volatile_char_ptr)
+        self.assertNotEqual(const_ptr_to_int, PT.c_int_ptr_type)
+        self.assertNotEqual(PT.c_int_ptr_type, const_ptr_to_int)
+        self.assertNotEqual(restrict_ptr_to_int, PT.c_int_ptr_type)
+        self.assertNotEqual(const_ptr_to_int, restrict_ptr_to_int)
+
+        self.assertIn(const_uchar_ptr, {PT.c_const_uchar_ptr_type})
+        self.assertNotIn(PT.c_uchar_ptr_type, {PT.c_const_uchar_ptr_type})
+        self.assertEqual(len({PT.c_uchar_ptr_type, PT.c_const_uchar_ptr_type, const_uchar_ptr}), 2)
+
+        self.assertTrue(PT.c_const_uchar_ptr_type.same_as(PT.c_uchar_ptr_type))
+        self.assertTrue(PT.c_uchar_ptr_type.same_as(PT.c_const_uchar_ptr_type))
+
+    def test_array_type_qualifier_equality_and_hash(self):
+        const_arr_1 = PT.c_array_type(PT.c_const_type(PT.c_int_type), 5)
+        const_arr_2 = PT.c_array_type(PT.c_const_type(PT.c_int_type), 5)
+        mut_arr = PT.c_array_type(PT.c_int_type, 5)
+
+        self.assertEqual(const_arr_1, const_arr_2)
+        self.assertEqual(hash(const_arr_1), hash(const_arr_2))
+        self.assertNotEqual(const_arr_1, mut_arr)
+        self.assertNotEqual(mut_arr, const_arr_1)
+        self.assertTrue(const_arr_1.same_as(mut_arr))
+
+    def test_memoryview_qualifier_equality_and_hash(self):
+        axes = [('direct', 'strided')]
+        const_mv_1 = PT.MemoryViewSliceType(PT.c_const_type(PT.c_int_type), axes)
+        const_mv_2 = PT.MemoryViewSliceType(PT.c_const_type(PT.c_int_type), axes)
+        mut_mv = PT.MemoryViewSliceType(PT.c_int_type, axes)
+        const_qualified_mv = PT.c_const_type(mut_mv)
+
+        self.assertEqual(const_mv_1, const_mv_2)
+        self.assertEqual(hash(const_mv_1), hash(const_mv_2))
+        self.assertNotEqual(const_mv_1, mut_mv)
+        self.assertNotEqual(mut_mv, const_mv_1)
+        self.assertNotEqual(mut_mv, const_qualified_mv)
+        self.assertNotEqual(const_qualified_mv, mut_mv)
+        self.assertNotEqual(mut_mv, PT.error_type)
+        self.assertTrue(const_mv_1.same_as(mut_mv))
