@@ -337,7 +337,12 @@ class MemoryViewSliceBufferEntry(Buffer.BufferEntry):
                 else:
                     util_name = "ToughSlice"
                     code.globalstate.use_utility_code(slice_memviewslice_utility)
-                    d['error_goto'] = code.error_goto(index.pos)
+                    # Out-of-range bounds are clamped, so only a zero step can fail. Using the error label
+                    # when it's not needed is costly: each thread of a parallel section then takes the GIL.
+                    step = index.step
+                    d['can_fail'] = not step.is_none and not (step.has_constant_result() and step.constant_result)
+                    if d['can_fail']:
+                        d['error_goto'] = code.error_goto(index.pos)
 
                 new_ndim += 1
             else:

@@ -799,7 +799,7 @@ static int {{set_function}}(const char *itemp, PyObject *obj) {
 
 /* Dimension is indexed with 'start:stop:step' */
 
-if (unlikely(__pyx_memoryview_slice_memviewslice(
+{{if can_fail}}if (unlikely({{endif}}__pyx_memoryview_slice_memviewslice(
     &{{dst}},
     {{src}}.shape[{{dim}}], {{src}}.strides[{{dim}}], {{src}}.suboffsets[{{dim}}],
     {{dim}},
@@ -811,10 +811,10 @@ if (unlikely(__pyx_memoryview_slice_memviewslice(
     {{int(have_start)}},
     {{int(have_stop)}},
     {{int(have_step)}},
-    1) < 0))
+    1){{if can_fail}} < 0))
 {
     {{error_goto}}
-}
+}{{else}};{{endif}}
 
 
 ////////// SimpleSlice //////////

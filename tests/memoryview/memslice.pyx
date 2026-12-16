@@ -2689,3 +2689,38 @@ def test_local_in_generator_expression(a, initialize, execute_now):
         return any(ai > 3 for ai in a_view)
     else:
         return (ai > 3 for ai in a_view)
+
+
+@testcase
+def test_zero_step(int[:] view, int step):
+    """
+    >>> A = IntMockBuffer("A", range(6), shape=(6,))
+    >>> test_zero_step(A, 0)
+    acquired A
+    literal: Step may not be zero (axis 0)
+    variable: Step may not be zero (axis 0)
+    parallel: Step may not be zero (axis 0)
+    released A
+    >>> test_zero_step(A, 2)
+    acquired A
+    literal: Step may not be zero (axis 0)
+    variable: 3
+    parallel: 3
+    released A
+    """
+    cdef int i
+    cdef Py_ssize_t size = 0
+    try:
+        print("literal:", view[::0].shape[0])
+    except ValueError as exc:
+        print("literal:", exc)
+    try:
+        print("variable:", view[::step].shape[0])
+    except ValueError as exc:
+        print("variable:", exc)
+    try:
+        for i in prange(1, nogil=True):
+            size += view[::step].shape[0]
+        print("parallel:", size)
+    except ValueError as exc:
+        print("parallel:", exc)
