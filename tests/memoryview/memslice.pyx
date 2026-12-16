@@ -13,7 +13,7 @@ from cpython.ref cimport Py_INCREF, Py_DECREF, Py_CLEAR, Py_REFCNT
 cimport cython
 from cython cimport view
 from cython.view cimport array
-from cython.parallel cimport prange, parallel
+from cython.parallel cimport prange, parallel, threadid
 
 from functools import wraps
 import gc
@@ -2724,3 +2724,30 @@ def test_zero_step(int[:] view, int step):
         print(f"parallel: {size}")
     except ValueError as exc:
         print(f"parallel: {exc}")
+
+
+cdef extern from "Python.h":
+    void* PyGILState_GetThisThreadState() nogil
+
+
+@testcase
+def test_parallel_slice_without_gil(int[:] view):
+    """
+    Only a zero step can make a slice fail. When the step can't be zero, the threads of a
+    parallel section must not take the GIL to prepare for an exception. If they did, the
+    worker threads would have a Python thread state during the section.
+
+    >>> A = IntMockBuffer("A", range(6), shape=(6,))
+    >>> test_parallel_slice_without_gil(A)
+    acquired A
+    released A
+    (0, 32)
+    """
+    cdef int i
+    cdef int n_workers_with_state = 0
+    cdef Py_ssize_t size = 0
+    for i in prange(4, nogil=True, num_threads=4, schedule='static'):
+        if threadid() != 0 and PyGILState_GetThisThreadState() != NULL:
+            n_workers_with_state += 1
+        size += view[i:i+2].shape[0] + view[1:5:2].shape[0] + view[3::-1].shape[0]
+    return n_workers_with_state, size
