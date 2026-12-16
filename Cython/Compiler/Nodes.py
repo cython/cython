@@ -6986,7 +6986,8 @@ class DelStatNode(StatNode):
 
     def nogil_check(self, env):
         for arg in self.args:
-            if arg.type.is_pyobject:
+            # The item of a bytearray has a C type, but deleting it still resizes the bytearray.
+            if arg.type.is_pyobject or (arg.is_subscript and arg.base.type.is_pybytearray_type):
                 self.gil_error()
 
     gil_message = "Deleting Python object"
