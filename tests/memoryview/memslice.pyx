@@ -2711,16 +2711,16 @@ def test_zero_step(int[:] view, int step):
     cdef int i
     cdef Py_ssize_t size = 0
     try:
-        print("literal:", view[::0].shape[0])
+        print(f"literal: {view[::0].shape[0]}")
     except ValueError as exc:
-        print("literal:", exc)
+        print(f"literal: {exc}")
     try:
-        print("variable:", view[::step].shape[0])
+        print(f"variable: {view[::step].shape[0]}")
     except ValueError as exc:
-        print("variable:", exc)
+        print(f"variable: {exc}")
     try:
         for i in prange(1, nogil=True):
             size += view[::step].shape[0]
-        print("parallel:", size)
+        print(f"parallel: {size}")
     except ValueError as exc:
-        print("parallel:", exc)
+        print(f"parallel: {exc}")
