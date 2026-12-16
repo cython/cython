@@ -800,6 +800,24 @@ def test_chunksize():
     print sum
 
 
+def test_optional_chunksize():
+    """
+    >>> test_optional_chunksize()
+    45
+    45
+    """
+    print sum_with_chunksize()
+    print sum_with_chunksize(3)
+
+
+cdef int sum_with_chunksize(int chunksize=1):
+    cdef int i, total = 0
+    with nogil, cython.parallel.parallel():
+        for i in prange(10, schedule='static', chunksize=chunksize):
+            total += i
+    return total
+
+
 cdef class PrintOnDealloc(object):
     def __dealloc__(self):
         print "deallocating..."
