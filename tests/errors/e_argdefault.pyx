@@ -17,6 +17,9 @@ cdef class Grail:
     def __rpow__(x, y=2, z=None):  # z is OK, y isn't
         pass
 
+    def __get__(self, instance, owner=10):  # default must be None
+        pass
+
 _ERRORS = u"""
 3:9: Non-default argument follows default argument
 3:36: Non-default argument following default argument
@@ -24,4 +27,5 @@ _ERRORS = u"""
 11:19: This argument cannot have a default value
 14:22: This argument cannot have a non-None default value
 17:20: This argument cannot have a default value
+20:32: This argument cannot have a non-None default value
 """
