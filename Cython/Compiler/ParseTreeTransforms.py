@@ -2411,11 +2411,11 @@ if VALUE is not None:
                     with CRITICAL_SECTION(self):
                         state = ({members})
                         _dict = getattr(self, '__dict__', None)
-                    if _dict is not None and _dict:
-                        state += (_dict,)
-                        use_setstate = True
-                    else:
-                        use_setstate = {any_notnone_members}
+                        if _dict is not None and _dict:
+                            state += (_dict,)
+                            use_setstate = True
+                        else:
+                            use_setstate = {any_notnone_members}
                     if use_setstate:
                         return {unpickle_func_name}, (type(self), {checksums[0]}, None), state
                     else:
@@ -4320,6 +4320,8 @@ class TransformBuiltinMethods(EnvTransform):
                 else:
                     node = InterpretCompilerDirectives.unop_method_nodes[function](
                         node.function.pos, operand=node.args[0])
+                    if isinstance(node, ExprNodes.TypeofNode):
+                        node.operand = self.visit(node.operand)
             elif function in InterpretCompilerDirectives.binop_method_nodes:
                 if len(node.args) != 2:
                     error(node.function.pos, "%s() takes exactly two arguments" % function)

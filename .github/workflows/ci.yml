@@ -14,7 +14,7 @@ permissions:
 
 env:
   MACOSX_DEPLOYMENT_TARGET: "11.0"
-  GCC_VERSION: 10
+  GCC_VERSION: 11
   USE_CCACHE: 1
   CCACHE_SLOPPINESS: "pch_defines,time_macros"
   CCACHE_COMPRESS: 1
@@ -35,7 +35,7 @@ jobs:
           github.ref_type == 'tag' ||
           steps.filter.outputs.positive-files == 'true' ||
           (steps.filter.outputs.any-files == 'true' &&
-            (steps.filter.outputs.negative-files_count < steps.filter.outputs.any-files_count))
+            (fromJSON(steps.filter.outputs.negative-files_count) < fromJSON(steps.filter.outputs.any-files_count)))
         }}
     steps:
     - name: Checkout
@@ -110,8 +110,8 @@ jobs:
 
 
   ci-early-success:
-    needs: [codespell, codestyle, ci-early, build_docs]
-    if: ${{ always() && !contains(needs.*.result, 'cancelled') }}
+    needs: [file-changes, codespell, codestyle, ci-early, build_docs]
+    if: ${{ !cancelled() }}
     env:
       FAIL: ${{ case(contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'), 1, 0) }}
     runs-on: ubuntu-latest
@@ -421,6 +421,7 @@ jobs:
           - pypy-3.9
           - pypy-3.10
           - pypy-3.11
+          - pypy-3.12
           - graalpy25.0  # 3.12
           - graalpy25.3  # 3.13
         os: [ubuntu-24.04]
@@ -435,8 +436,8 @@ jobs:
 
 
   ci-success:
-    needs: [ci-early-success, ci-all, ci-arm64, ci-32bit, ci-typespecs, ci-sharedmodule, ci-module-state, ci-compileall, ci-stdc, ci-lapi, ci-noncpython]
-    if: ${{ always() && !contains(needs.*.result, 'cancelled') }}
+    needs: [file-changes, ci-early-success, ci-all, ci-32bit, ci-typespecs, ci-sharedmodule, ci-module-state, ci-compileall, ci-stdc, ci-lapi, ci-noncpython, ci-arm64]
+    if: ${{ !cancelled() }}
     env:
       FAIL: ${{ case(contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'), 1, 0) }}
     runs-on: ubuntu-latest

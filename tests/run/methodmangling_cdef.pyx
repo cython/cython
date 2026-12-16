@@ -93,3 +93,40 @@ cdef class InPxd:
         self.__y = 2
 
     cdef int __private_cdef(self): return 8
+
+
+cdef class PrivateProperties:
+    """
+    >>> p = PrivateProperties()
+    >>> p.get()
+    (1, 2)
+    >>> p.set(5)
+    >>> p.get()
+    (1, 5)
+    >>> p._PrivateProperties__legacy, p._PrivateProperties__decorated
+    (1, 5)
+    >>> '__legacy' in dir(p) or '__decorated' in dir(p)
+    False
+    """
+    cdef int value
+
+    def __init__(self):
+        self.value = 2
+
+    property __legacy:
+        def __get__(self):
+            return 1
+
+    @property
+    def __decorated(self):
+        return self.value
+
+    @__decorated.setter
+    def __decorated(self, value):
+        self.value = value
+
+    def get(self):
+        return self.__legacy, self.__decorated
+
+    def set(self, value):
+        self.__decorated = value

@@ -437,8 +437,10 @@ def get_openmp_compiler_flags(language):
     if not gcc_version:
         if sys.platform == 'win32':
             return '/openmp', ''
+        elif get_clang_version(language) and sys.platform != "darwin":
+            return '-fopenmp', '-fopenmp'
         else:
-            return None # not gcc - FIXME: do something about other compilers
+            return None # not a known compiler
 
     # gcc defines "__int128_t", assume that at least all 64 bit architectures have it
     global COMPILER_HAS_INT128
@@ -3173,8 +3175,8 @@ def runtests(options, cmd_args, coverage=None):
         bug_files = [
             ('bugs.txt', True),
             ('pypy_bugs.txt', IS_PYPY),
-            ('pypy_crash_bugs.txt', IS_PYPY),
             ('pypy_implementation_detail_bugs.txt', IS_PYPY),
+            ('pypy_pre_312_bugs.txt', IS_PYPY and sys.version_info < (3, 12)),
             ('graal_bugs.txt', IS_GRAAL),
             ('graal_25_0_bugs.txt', IS_GRAAL and sys.implementation.version[:2] == (25, 0)),
             ('limited_api_bugs.txt', options.limited_api),
