@@ -414,6 +414,8 @@ class PyrexType(BaseType):
         # Returns the number levels of nested structs. This is
         # used for constructing a stack for walking the run-time
         # type information of the struct.
+        if self.is_array:
+            return self.base_type.struct_nesting_depth()
         return 1
 
     def global_init_code(self, entry, code):
