@@ -882,6 +882,7 @@ slice_init_utility = load_memview_c_utility("MemviewSliceInit")
 memviewslice_declare_code = load_memview_c_utility("MemviewSliceStruct", context=template_context)
 copy_contents_new_utility = load_memview_c_utility("MemviewSliceCopy")
 slice_memviewslice_utility = load_memview_c_utility("SliceMemoryviewSlice")
+index_memviewslice_utility = load_memview_c_utility("IndexMemoryviewSlice")
 
 
 @Utils.cached_function
@@ -899,6 +900,7 @@ def _get_memoryview_utility_code():
                     overlapping_utility,
                     copy_contents_new_utility,
                     slice_memviewslice_utility,
+                    index_memviewslice_utility,
                     ],
             subinterpreters_incompatible_message=(
                 "Module is declared as 'subinterpreters_compatible' "
