@@ -3380,6 +3380,9 @@ class DefNode(FuncDefNode):
             self.declare_pyfunction(env)
 
         self.analyse_signature(env)
+        if self.has_fused_arguments and self.entry.is_special and env.is_c_class_scope:
+            # Fused special methods cannot be dispatched through the type slots.
+            error(self.pos, "Fused types not allowed in special methods of extension types")
         self.return_type = self.entry.signature.return_type()
         # if a signature annotation provides a more specific return object type, use it
         if self.return_type is py_object_type and self.return_type_annotation:
@@ -3408,6 +3411,7 @@ class DefNode(FuncDefNode):
     def analyse_argument_types(self, env):
         self.directive_locals = env.directives.get('locals', {})
         allow_none_for_extension_args = env.directives['allow_none_for_extension_args']
+        self.has_fused_arguments = False
 
         f2s = env.fused_to_specific
         env.fused_to_specific = None
