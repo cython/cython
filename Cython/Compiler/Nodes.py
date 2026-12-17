@@ -3498,7 +3498,7 @@ class DefNode(FuncDefNode):
         nfixed = sig.max_num_fixed_args()
         min_nfixed = sig.min_num_fixed_args()
         if (sig is TypeSlots.pymethod_signature and nfixed == 1
-               and len(self.args) == 0 and self.star_arg):
+               and any(not arg.kw_only for arg in self.args) == 0 and self.star_arg):
             # this is the only case where a diverging number of
             # arguments is not an error - when we have no explicit
             # 'self' parameter as in method(*args)
@@ -4177,6 +4177,36 @@ class DefNodeWrapper(FuncDefNode):
         if arg:
             code.put_var_decref_clear(arg.entry)
 
+    def _generate_selfstar_copy_code(self, code):
+        assert not self.signature.use_fastcall
+        star_arg_cname = self.star_arg.entry.cname
+        # need to create a new tuple with 'self' inserted as first item
+        code.putln(
+            f"{star_arg_cname} = PyTuple_New({Naming.nargs_cname} + 1); "
+            f"{code.error_goto_if_null(star_arg_cname, self.pos)}"
+        )
+        code.put_var_gotref(self.star_arg.entry)
+        code.put_incref(Naming.self_cname, py_object_type)
+        code.put_giveref(Naming.self_cname, py_object_type)
+        code.putln(
+            code.error_goto_if_neg(f"__Pyx_PyTuple_SET_ITEM({star_arg_cname}, 0, {Naming.self_cname})", self.pos))
+        temp = code.funcstate.allocate_temp(PyrexTypes.c_py_ssize_t_type, manage_ref=False)
+        code.putln(
+            f"for ({temp}=0; {temp} < {Naming.nargs_cname}; {temp}++) {{")
+        code.putln(
+            f"PyObject* item = __Pyx_PyTuple_GET_ITEM({Naming.args_cname}, {temp});")
+        code.putln("#if !CYTHON_ASSUME_SAFE_MACROS")
+        code.putln(code.error_goto_if_null("item", self.pos))
+        code.putln("#endif")
+        code.put_incref("item", py_object_type)
+        code.put_giveref("item", py_object_type)
+        code.putln(
+            code.error_goto_if_neg(f"__Pyx_PyTuple_SET_ITEM({star_arg_cname}, {temp}+1, item)", self.pos))
+        code.putln("}")
+        code.funcstate.release_temp(temp)
+        self.star_arg.entry.xdecref_cleanup = 0
+
+
     def generate_stararg_copy_code(self, code):
         # Direct error return simplifies **kwargs cleanup, but we give no traceback.
         goto_error = f"return {self.error_value()};"
@@ -4243,33 +4273,7 @@ class DefNodeWrapper(FuncDefNode):
         # Normal (traceback) error handling from this point on to clean up the kwargs dict.
 
         if self.self_in_stararg and not self.target.is_staticmethod:
-            assert not self.signature.use_fastcall
-            star_arg_cname = self.star_arg.entry.cname
-            # need to create a new tuple with 'self' inserted as first item
-            code.putln(
-                f"{star_arg_cname} = PyTuple_New({Naming.nargs_cname} + 1); "
-                f"{code.error_goto_if_null(star_arg_cname, self.pos)}"
-            )
-            code.put_var_gotref(self.star_arg.entry)
-            code.put_incref(Naming.self_cname, py_object_type)
-            code.put_giveref(Naming.self_cname, py_object_type)
-            code.putln(
-                code.error_goto_if_neg(f"__Pyx_PyTuple_SET_ITEM({star_arg_cname}, 0, {Naming.self_cname})", self.pos))
-            temp = code.funcstate.allocate_temp(PyrexTypes.c_py_ssize_t_type, manage_ref=False)
-            code.putln(
-                f"for ({temp}=0; {temp} < {Naming.nargs_cname}; {temp}++) {{")
-            code.putln(
-                f"PyObject* item = __Pyx_PyTuple_GET_ITEM({Naming.args_cname}, {temp});")
-            code.putln("#if !CYTHON_ASSUME_SAFE_MACROS")
-            code.putln(code.error_goto_if_null("item", self.pos))
-            code.putln("#endif")
-            code.put_incref("item", py_object_type)
-            code.put_giveref("item", py_object_type)
-            code.putln(
-                code.error_goto_if_neg(f"__Pyx_PyTuple_SET_ITEM({star_arg_cname}, {temp}+1, item)", self.pos))
-            code.putln("}")
-            code.funcstate.release_temp(temp)
-            self.star_arg.entry.xdecref_cleanup = 0
+            self._generate_selfstar_copy_code(code)
         elif self.star_arg:
             assert not self.signature.use_fastcall
             star_arg_cname = self.star_arg.entry.cname
@@ -4550,7 +4554,10 @@ class DefNodeWrapper(FuncDefNode):
             code.put_var_gotref(self.starstar_arg.entry)
         if self.star_arg:
             self.star_arg.entry.xdecref_cleanup = 0
-            if max_positional_args == 0:
+            if self.self_in_stararg and not self.target.is_staticmethod:
+                assert max_positional_args == 0
+                self._generate_selfstar_copy_code(code)
+            elif max_positional_args == 0:
                 # If there are no positional arguments, use the args tuple
                 # directly
                 assert not self.signature.use_fastcall

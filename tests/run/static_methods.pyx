@@ -10,6 +10,52 @@ cdef class A:
         return 'def', x
 
     @staticmethod
+    def static_def_star(*args):
+        """
+        >>> A.static_def_star(1, 2)
+        ('def', (1, 2))
+        >>> A().static_def_star(1, 2)
+        ('def', (1, 2))
+        >>> A.static_def_star()
+        ('def', ())
+        >>> A().static_def_star()
+        ('def', ())
+        """
+        return 'def', args
+
+    @staticmethod
+    def static_def_star_kwonly(*args, kwonly):
+        """
+        >>> A.static_def_star_kwonly(1, 2, kwonly='x')
+        ('def', (1, 2), 'x')
+        >>> A().static_def_star_kwonly(1, 2, kwonly='x')
+        ('def', (1, 2), 'x')
+        >>> A.static_def_star_kwonly(kwonly='x')
+        ('def', (), 'x')
+        >>> A().static_def_star_kwonly(kwonly='x')
+        ('def', (), 'x')
+        """
+        return 'def', args, kwonly
+
+    @staticmethod
+    def static_def_star_optional_kwonly(*args, kwonly=None):
+        """
+        >>> A.static_def_star_optional_kwonly(1, 2, kwonly='x')
+        ('def', (1, 2), 'x')
+        >>> A.static_def_star_optional_kwonly(1, 2)
+        ('def', (1, 2), None)
+        >>> A().static_def_star_optional_kwonly(1, 2)
+        ('def', (1, 2), None)
+        >>> A().static_def_star_optional_kwonly(1, 2, kwonly='x')
+        ('def', (1, 2), 'x')
+        >>> A.static_def_star_optional_kwonly(kwonly='x')
+        ('def', (), 'x')
+        >>> A().static_def_star_optional_kwonly(kwonly='x')
+        ('def', (), 'x')
+        """
+        return 'def', args, kwonly
+
+    @staticmethod
     cdef static_cdef(int* x):
         return 'cdef', x[0]
 
