@@ -42,6 +42,13 @@ def testcase(func):
     return wrapper
 
 
+def testcase_no_pypy(func):
+    func = testcase(func)
+    if hasattr(sys, "pypy_version_info"):
+        func.__doc__ = ""  # disable the tests
+    return func
+
+
 include "../buffers/mockbuffers.pxi"
 include "../testsupport/cythonarrayutil.pxi"
 
@@ -2619,7 +2626,8 @@ cdef extern from "Python.h":
     void* PyGILState_GetThisThreadState() nogil
 
 
-@testcase
+# On PyPy, PyGILState_GetThisThreadState() never returns NULL.
+@testcase_no_pypy
 def test_parallel_slice_without_gil(int[:] view):
     """
     Only a zero step can make a slice fail. When the step can't be zero, the threads of a
