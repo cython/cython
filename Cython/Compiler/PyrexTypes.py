@@ -6282,10 +6282,16 @@ def _spanning_type(type1, type2):
         return widest_numeric_type(type1, type2)
     elif type1.is_exception_type or type2.is_exception_type:
         return spanning_exception_type(type1, type2)
-    elif type1.is_builtin_type:
-        return result_type_of_builtin_operation(type1, type2) or py_object_type
-    elif type2.is_builtin_type:
-        return result_type_of_builtin_operation(type2, type1) or py_object_type
+    elif type1.is_builtin_type or type2.is_builtin_type:
+        if type1.is_builtin_type:
+            builtin_type, other_type = type1, type2
+        else:
+            builtin_type, other_type = type2, type1
+        if builtin_type.is_pyint_type and other_type.is_float:
+            # A Python int can hold values that a C float cannot represent,
+            # so use a type that can store both.
+            return py_object_type
+        return result_type_of_builtin_operation(builtin_type, other_type) or py_object_type
     elif type1.is_extension_type and type2.is_extension_type:
         return widest_extension_type(type1, type2)
     elif type1.is_pyobject or type2.is_pyobject:

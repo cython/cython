@@ -21,6 +21,10 @@ Features added
 Bugs fixed
 ----------
 
+* Type inference could turn a variable that holds both an ``int`` and a ``float``
+  into a C ``double``, silently converting large integers to floats.
+  (Github issue :issue:`8192`)
+
 * Returning the declared exception value without actually raising an exception
   now raises an exception instead of crashing.
   Patch by Vladimir Saraikin.  (Github issue :issue:`7857`)
