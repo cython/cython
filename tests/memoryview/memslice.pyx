@@ -2594,12 +2594,14 @@ def test_zero_step(int[:] view, int step):
     >>> test_zero_step(A, 0)
     acquired A
     literal: Step may not be zero (axis 0)
+    cast: Step may not be zero (axis 0)
     variable: Step may not be zero (axis 0)
     parallel: Step may not be zero (axis 0)
     released A
     >>> test_zero_step(A, 2)
     acquired A
     literal: Step may not be zero (axis 0)
+    cast: Step may not be zero (axis 0)
     variable: 3
     parallel: 3
     released A
@@ -2610,6 +2612,10 @@ def test_zero_step(int[:] view, int step):
         print(f"literal: {view[::0].shape[0]}")
     except ValueError as exc:
         print(f"literal: {exc}")
+    try:
+        print(f"cast: {view[::<Py_ssize_t>0].shape[0]}")
+    except ValueError as exc:
+        print(f"cast: {exc}")
     try:
         print(f"variable: {view[::step].shape[0]}")
     except ValueError as exc:
