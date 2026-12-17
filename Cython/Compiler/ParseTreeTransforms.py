@@ -3768,8 +3768,14 @@ class InjectGilHandling(VisitorTransform, SkipDeclarations):
 
     def visit_CFuncDefNode(self, node):
         was_nogil = self.nogil
-        if isinstance(node.declarator, Nodes.CFuncDeclaratorNode):
-            self.nogil = node.declarator.nogil and not node.declarator.with_gil
+        func_declarator = None
+        declarator = node.declarator
+        while hasattr(declarator, 'base'):
+            if isinstance(declarator, Nodes.CFuncDeclaratorNode):
+                func_declarator = declarator
+            declarator = declarator.base
+        if func_declarator is not None:
+            self.nogil = func_declarator.nogil and not func_declarator.with_gil
         self.visitchildren(node)
         self.nogil = was_nogil
         return node
