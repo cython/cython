@@ -9,6 +9,13 @@ cimport cython
 fake_none = object()
 
 
+def skip_tests_in_impl(f, implementation_name):
+    import sys
+    if sys.implementation.name == implementation_name:
+        f.__doc__ = f.__doc__.replace("SKIP_DOCTEST", "doctest: SKIP")
+    return f
+
+
 def object_as_name(object):
     """
     >>> object_as_name('abx')
@@ -103,6 +110,7 @@ def startswith_ab_space(s: str, start=None, end=None):
     return s.startswith('ab ', start, end)
 
 
+@skip_tests_in_impl("graalpy")  # https://github.com/oracle/graalpython/issues/1474
 @cython.test_assert_path_exists(
     "//PythonCapiCallNode",
     "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_TailmatchSingle']",
@@ -118,12 +126,17 @@ def startswith_cd(s: str, start=None, end=None):
     True
     >>> test_startswith_cd('ab cd ef', None, None)
     False
-    >>> test_startswith_cd('ab cd ef', 3, None)
+    >>> test_startswith_cd('ab cd ef', 3, None)  # SKIP_DOCTEST
     True
+    >>> test_startswith_cd('ab cd ef', 3, 5)
+    True
+    >>> test_startswith_cd('ab cd ef', 3, 4)
+    False
     """
     return s.startswith('cd', start, end)
 
 
+@skip_tests_in_impl("graalpy")  # https://github.com/oracle/graalpython/issues/1474
 @cython.test_assert_path_exists(
     "//PythonCapiCallNode",
     "//PythonCapiFunctionNode[@cname='__Pyx_PyUnicode_TailmatchSingle']",
@@ -139,7 +152,9 @@ def startswith_empty(s: str, start=None, end=None):
     True
     >>> test_startswith_empty('', None, None)
     True
-    >>> test_startswith_empty('ab cd ef', 3, 3)
+    >>> test_startswith_empty('ab cd ef', 3, None)
+    True
+    >>> test_startswith_empty('ab cd ef', 3, 3)  # SKIP_DOCTEST
     True
     """
     return s.startswith('', start, end)
