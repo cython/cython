@@ -9,11 +9,14 @@ cimport cython
 fake_none = object()
 
 
-def skip_tests_in_impl(f, implementation_name):
-    import sys
-    if sys.implementation.name == implementation_name:
-        f.__doc__ = f.__doc__.replace("SKIP_DOCTEST", "doctest: SKIP")
-    return f
+def skip_tests_in_impl(implementation_name):
+    def deco(f):
+        import sys
+        if sys.implementation.name == implementation_name:
+            f.__doc__ = f.__doc__.replace("SKIP_DOCTEST", "doctest: SKIP")
+        return f
+
+    return deco
 
 
 def object_as_name(object):
@@ -131,6 +134,8 @@ def startswith_cd(s: str, start=None, end=None):
     >>> test_startswith_cd('ab cd ef', 3, 5)
     True
     >>> test_startswith_cd('ab cd ef', 3, 4)
+    False
+    >>> test_startswith_cd('ab cd ef', 2, 4)
     False
     """
     return s.startswith('cd', start, end)
