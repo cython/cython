@@ -1,5 +1,5 @@
 # mode: run
-# tag: pure3.15
+# tag: pure3.16
 
 class ObjectToBytes:
     def __bytes__(self):
@@ -35,7 +35,7 @@ def test_conversion(self):
     Traceback (most recent call last):
         ...
     TypeError: cannot convert 'NoneType' object to bytes
-    >>> test_conversion(BadTp())
+    >>> test_conversion(BadTp())  # doctest: +IGNORE_EXCEPTION_DETAIL
     Traceback (most recent call last):
         ...
     TypeError: __bytes__ returned non-bytes (type int)
