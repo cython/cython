@@ -236,6 +236,7 @@ _directive_defaults = {
     'fast_gil': False,
     'cpp_locals': False,  # uses std::optional for C++ locals, so that they work more like Python locals
     'legacy_implicit_noexcept': False,
+    'enable_future_pep_758_exception_syntax': False,  # PEP 758 (Python 3.14): "except A, B:" means "except (A, B):"
     'c_compile_guard': '',
 
     # set __file__ and/or __path__ to known source/target path at import time (instead of not having them available)
@@ -439,6 +440,7 @@ directive_scopes = {  # defaults to available everywhere
     'cpp_locals': ('module', 'function', 'cclass'),  # I don't think they make sense in a with_statement
     'ufunc': ('function',),
     'legacy_implicit_noexcept': ('module', ),
+    'enable_future_pep_758_exception_syntax': ('module', ),
     'c_compile_guard': ('function',),  # actually C function but this is enforced later
     'control_flow.dot_output': ('module',),
     'control_flow.dot_annotate_defs': ('module',),
