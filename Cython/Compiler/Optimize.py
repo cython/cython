@@ -1,7 +1,8 @@
 # cython: binding=False
 
 import cython
-cython.declare(UtilityCode=object, EncodedString=object, bytes_literal=object, encoded_string=object,
+cython.declare(UtilityCode=object, EncodedString=object, BytesLiteral=object,
+               bytes_literal=object, encoded_string=object,
                Nodes=object, ExprNodes=object, PyrexTypes=object, Builtin=object,
                UtilNodes=object, Options=object, Utils=object,
                re=object, copy=object, codecs=object, itertools=object, attrgetter=object,
@@ -31,7 +32,7 @@ from . import UtilNodes
 from . import Options
 
 from .Code import UtilityCode, TempitaUtilityCode
-from .StringEncoding import EncodedString, bytes_literal, encoded_string
+from .StringEncoding import EncodedString, BytesLiteral, bytes_literal, encoded_string
 from .Errors import error, warning
 from .ParseTreeTransforms import SkipDeclarations
 from .. import Utils
@@ -2595,6 +2596,28 @@ class OptimizeBuiltinCalls(Visitor.NodeRefCleanupMixin,
             py_name="unicode")
 
     _handle_simple_function_str = _handle_simple_function_unicode
+
+    PyObject_Bytes_func_type = PyrexTypes.CFuncType(
+        Builtin.bytes_type, [
+            PyrexTypes.CFuncTypeArg("obj", PyrexTypes.py_object_type, None)
+            ])
+
+    def _handle_simple_function_bytes(self, node, function, pos_args):
+        if len(pos_args) != 1:
+            if len(pos_args) == 0:
+                value=BytesLiteral()
+                value.encoding = "ascii"
+                return ExprNodes.BytesNode(node.pos, value=value)
+            return node
+        arg = pos_args[0]
+        cname = "__Pyx_PyObject_Bytes"
+        utility_code = UtilityCode.load_cached('PyObject_Bytes', 'StringTools.c')
+        return ExprNodes.PythonCapiCallNode(
+            node.pos, cname, self.PyObject_Bytes_func_type,
+            args=pos_args,
+            is_temp=node.is_temp,
+            utility_code=utility_code,
+            py_name="bytes")
 
     def visit_FormattedValueNode(self, node):
         """Simplify or avoid plain string formatting of a unicode value.

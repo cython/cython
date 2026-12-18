@@ -1530,5 +1530,56 @@ static CYTHON_INLINE PyObject* __Pyx_PyUnicode_Unicode(PyObject *obj) {
 
 //////////////////// PyObject_Unicode.proto ////////////////////
 
+#if __PYX_LIMITED_VERSION_HEX >= 0x03100000
 #define __Pyx_PyObject_Unicode(obj) \
     (likely(PyUnicode_CheckExact(obj)) ? __Pyx_NewRef(obj) : PyObject_Str(obj))
+#else
+#define __Pyx_PyObject_Unicode(obj) \
+    (likely(PyUnicode_CheckExact(obj)) ? __Pyx_NewRef(obj) : __Pyx__PyObject_Unicode(PyObject_Str(obj)))
+static PyObject *__Pyx__PyObject_Unicode(PyObject *obj); /* proto */
+#endif
+
+////////////////////  PyObject_Unicode /////////////////////////
+
+#if __PYX_LIMITED_VERSION_HEX < 0x03100000
+static PyObject *__Pyx__PyObject_Unicode(PyObject *obj) {
+    if (unlikely(obj == NULL) || likely(PyUnicode_CheckExact(obj))) {
+        return obj;
+    }
+    // Internally this ends converting to an exact unicode pretty efficiently,
+    // and works in both regular and limited API. So it's an easy way of implementing the corner case.
+    return PyUnicode_Substring(obj, 0, PY_SSIZE_T_MAX);
+}
+#endif
+
+//////////////////// PyObject_Bytes.proto ////////////////////
+
+#if __PYX_LIMITED_VERSION_HEX >= 0x03100000
+#define __Pyx_PyObject_Bytes(obj) \
+    (likely(PyBytes_CheckExact(obj)) ? __Pyx_NewRef(obj) : PyObject_Bytes(obj))
+#else
+#define __Pyx_PyObject_Bytes(obj) \
+    (likely(PyBytes_CheckExact(obj)) ? __Pyx_NewRef(obj) : __Pyx__PyObject_Bytes(PyObject_Bytes(obj)))
+static PyObject *__Pyx__PyObject_Bytes(PyObject *obj); /* proto */
+#endif
+
+////////////////////  PyObject_Bytes /////////////////////////
+
+#if __PYX_LIMITED_VERSION_HEX < 0x03100000
+static PyObject *__Pyx__PyObject_Bytes(PyObject *obj) {
+    if (unlikely(obj == NULL) || likely(PyBytes_CheckExact(obj))) {
+        return obj;
+    }
+#if CYTHON_ASSUME_SAFE_MACROS && CYTHON_ASSUME_SAFE_SIZE
+    Py_ssize_t size = PyBytes_GET_SIZE(obj);
+    const char *str = PyBytes_AS_STRING(obj);
+#else
+    Py_ssize_t size;
+    char *str;
+    if (unlikely(PyBytes_AsStringAndSize(obj, &str, &size) < 0)) {
+        return NULL;
+    }
+#endif
+    return PyBytes_FromStringAndSize(str, size);
+}
+#endif
