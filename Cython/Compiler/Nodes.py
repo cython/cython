@@ -10444,8 +10444,6 @@ class ParallelStatNode(StatNode, ParallelNode):
                         UtilityCode.load_cached(
                             "SharedInFreeThreading",
                             "Synchronization.c"))
-                    c.put(f" __Pyx_shared_in_cpython_freethreading({Naming.parallel_freethreading_mutex})")
-                    c.put(" private(%s, %s, %s)" % self.pos_info)
 
                 c.put(" shared(%s)" % ', '.join(shared_vars))
 
@@ -10503,6 +10501,8 @@ class ParallelStatNode(StatNode, ParallelNode):
         parallel section.
         """
         self.begin_of_parallel_block = code.insertion_point()
+        self.was_using_error_indicator = code.funcstate.uses_error_indicator
+        code.funcstate.uses_error_indicator = False
 
     def end_parallel_block(self, code):
         """
@@ -10516,6 +10516,13 @@ class ParallelStatNode(StatNode, ParallelNode):
         """
         begin_code = self.begin_of_parallel_block
         self.begin_of_parallel_block = None
+
+        if self.error_label_used:
+            begin_code.put_error_indicator_declarations()
+            # Restore old "uses_error_indicator" - because we're using our own
+            # local declarations, changes within the parallel block shouldn't affect
+            # the function-scope error indicator.
+            code.funcstate.uses_error_indicator = self.was_using_error_indicator
 
         if self.error_label_used or self.acquire_gil:
             end_code = code
@@ -10628,7 +10635,7 @@ class ParallelStatNode(StatNode, ParallelNode):
         """
         code.begin_block()
         code.put_ensure_gil(declare_gilstate=True)
-        code.put_acquire_freethreading_lock()
+        code.begin_error_freethreading_critical_block()
 
         code.putln_openmp("#pragma omp flush(%s)" % Naming.parallel_exc_type)
         code.putln(
@@ -10643,7 +10650,7 @@ class ParallelStatNode(StatNode, ParallelNode):
         code.putln(
             "}")
 
-        code.put_release_freethreading_lock()
+        code.end_error_freethreading_critical_block()
         code.put_release_ensured_gil()
         code.end_block()
 
@@ -10651,14 +10658,14 @@ class ParallelStatNode(StatNode, ParallelNode):
         "Re-raise a parallel exception"
         code.begin_block()
         code.put_ensure_gil(declare_gilstate=True)
-        code.put_acquire_freethreading_lock()
+        code.begin_error_freethreading_critical_block()
 
         code.put_giveref(Naming.parallel_exc_type, py_object_type)
         code.putln("__Pyx_ErrRestoreWithState(%s, %s, %s);" % self.parallel_exc)
         pos_info = chain(*zip(self.pos_info, self.parallel_pos_info))
         code.putln("%s = %s; %s = %s; %s = %s;" % tuple(pos_info))
 
-        code.put_release_freethreading_lock()
+        code.end_error_freethreading_critical_block()
         code.put_release_ensured_gil()
         code.end_block()
 
@@ -10703,9 +10710,6 @@ class ParallelStatNode(StatNode, ParallelNode):
         if self.error_label_used:
             c.putln("const char *%s = NULL; int %s = 0, %s = 0;" % self.parallel_pos_info)
             c.putln("PyObject *%s = NULL, *%s = NULL, *%s = NULL;" % self.parallel_exc)
-            c.putln("#if CYTHON_COMPILING_IN_CPYTHON_FREETHREADING")
-            c.putln(f"PyMutex {Naming.parallel_freethreading_mutex} = {{0}};")
-            c.putln("#endif")
 
             code.putln(
                 "if (%s) {" % Naming.parallel_exc_type)
