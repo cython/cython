@@ -70,6 +70,73 @@ cpdef int test_raise_in_nogil_func(x) except -1 nogil:
     raise ValueError(f"--{x}--")
 
 
+@cython.test_assert_path_exists(
+    "//GILStatNode",
+    "//GILStatNode//RaiseStatNode",
+)
+@cython.test_fail_if_path_exists(
+    "//GILStatNode//GILStatNode",
+)
+cdef int *raise_in_nogil_ptr_func(int *p) nogil:
+    if p == NULL:
+        raise ValueError("null pointer")
+    return p
+
+
+@cython.test_assert_path_exists(
+    "//GILStatNode",
+    "//GILStatNode//PrintStatNode",
+    "//GILStatNode//RaiseStatNode",
+)
+@cython.test_fail_if_path_exists(
+    "//GILStatNode//GILStatNode",
+)
+cdef const int * const print_and_raise_in_nogil_cptr_func(const int *p, bint fail) except NULL nogil:
+    print "checking pointer"
+    if fail:
+        raise RuntimeError("bad pointer")
+    return p
+
+
+@cython.test_fail_if_path_exists(
+    "//GILStatNode",
+)
+cdef int *raise_in_with_gil_ptr_func() with gil:
+    raise KeyError("with gil")
+
+
+def test_nogil_ptr_return_funcs(int mode=0):
+    """
+    >>> test_nogil_ptr_return_funcs()
+    checking pointer
+    42
+    >>> test_nogil_ptr_return_funcs(1)
+    Traceback (most recent call last):
+    ValueError: null pointer
+    >>> try: test_nogil_ptr_return_funcs(2)
+    ... except RuntimeError as exc: print(exc)
+    ... else: print("NOT RAISED !")
+    checking pointer
+    bad pointer
+    >>> test_nogil_ptr_return_funcs(3)
+    Traceback (most recent call last):
+    KeyError: 'with gil'
+    """
+    cdef int value = 42
+    cdef int *res
+    cdef const int *cres
+    if mode == 3:
+        with nogil:
+            raise_in_with_gil_ptr_func()
+        return None
+    with nogil:
+        if mode == 1:
+            raise_in_nogil_ptr_func(NULL)
+        res = raise_in_nogil_ptr_func(&value)
+        cres = print_and_raise_in_nogil_cptr_func(res, mode == 2)
+    return cres[0]
+
+
 #### assert
 
 @cython.test_assert_path_exists(
