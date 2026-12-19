@@ -89,7 +89,7 @@ def safe_type(arg, context=None):
             module = context.find_module(base_type.__module__, need_pxd=False)
             if module:
                 entry = module.lookup(base_type.__name__)
-                if entry.is_type:
+                if entry is not None and entry.is_type:
                     return '%s.%s' % (base_type.__module__, base_type.__name__)
         return 'object'
 
@@ -326,7 +326,7 @@ def cymeit(code, setup_code=None, import_module=None, directives=None, timer=tim
     setup_code = strip_common_indent(setup_code) if setup_code else ''
     code = strip_common_indent(code) if code.strip() else 'pass'
 
-    module_namespace = __import__(import_module).__dict__ if import_module else None
+    module_namespace = importlib.import_module(import_module).__dict__ if import_module else None
 
     cymeit_code = _CYMEIT_TEMPLATE.format(
         setup_code=textwrap.indent(setup_code, ' '*4).strip(),
