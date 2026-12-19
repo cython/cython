@@ -1,4 +1,5 @@
 import os.path
+import tempfile
 import unittest
 
 from Cython.TestUtils import TimedTest, TransformTest
@@ -278,6 +279,30 @@ class TestAnalyseDeclarationsTransform(TimedTest):
     def test_calculate_pickle_checksums(self):
         checksums = _calculate_pickle_checksums(['member1', 'member2', 'member3'])
         assert 2 <= len(checksums) <= 3, checksums  # expecting ['0xc0af380' (MD5), '0x0c75bd4', '0xa7a7b94']
+
+
+class TestAnalyseExpressionsTransform(TimedTest):
+    def test_code_positions_are_reproducible(self):
+        # The pickle functions that Cython generates for extension types from code fragments
+        # share their source positions (line 1, column 0) with the module code.  The offsets that
+        # profiling uses for them must not depend on hash values, which change between compilations.
+        code = "# cython: profile=True\n" + "".join(f"cdef class C{i}: pass\n" for i in range(8))
+        c_code = set()
+        keep_alive = []
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = os.path.join(temp_dir, "positions.pyx")
+            with open(source, "w", encoding="utf8") as f:
+                f.write(code)
+            for i in range(10):
+                options = Main.CompilationOptions(
+                    Options.default_options, output_file=os.path.join(temp_dir, "positions.c"))
+                result = Main.compile_single(source, options, "positions")
+                self.assertEqual(result.num_errors, 0)
+                with open(result.c_file, encoding="utf8") as f:
+                    c_code.add(f.read())
+                # Give the objects of the next compilation other memory addresses (and identity hashes).
+                keep_alive.append([bytes(size) for size in range(1, 500, 8) for _ in range(1 + i)])
+        self.assertEqual(len(c_code), 1)
 
 
 if __name__ == "__main__":
