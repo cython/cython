@@ -9,11 +9,11 @@ cimport cython
 fake_none = object()
 
 
-def skip_tests_in_impl(implementation_name):
+def skip_tests_in_impl(*implementation_names):
     def deco(f):
         import sys
-        if sys.implementation.name == implementation_name:
-            f.__doc__ = f.__doc__.replace("SKIP_DOCTEST", "doctest: SKIP")
+        if sys.implementation.name in implementation_names:
+            f.__doc__ = f.__doc__.replace("SKIP_DOCTEST", "doctest: +SKIP")
         return f
 
     return deco
