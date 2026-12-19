@@ -421,6 +421,7 @@ jobs:
           - pypy-3.9
           - pypy-3.10
           - pypy-3.11
+          - pypy-3.12
           - graalpy25.0  # 3.12
           - graalpy25.3  # 3.13
         os: [ubuntu-24.04]
@@ -435,9 +436,7 @@ jobs:
 
 
   ci-success:
-    # ci-arm64 excluded from ci-success due to https://developercommunity.microsoft.com/t/MSVC-ARM64-linkexe-hangs-building-Cytho/11167595
-    # on Windows. Re-add when that's fixed.
-    needs: [file-changes, ci-early-success, ci-all, ci-32bit, ci-typespecs, ci-sharedmodule, ci-module-state, ci-compileall, ci-stdc, ci-lapi, ci-noncpython]
+    needs: [file-changes, ci-early-success, ci-all, ci-32bit, ci-typespecs, ci-sharedmodule, ci-module-state, ci-compileall, ci-stdc, ci-lapi, ci-noncpython, ci-arm64]
     if: ${{ !cancelled() }}
     env:
       FAIL: ${{ case(contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'), 1, 0) }}

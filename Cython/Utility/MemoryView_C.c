@@ -777,7 +777,7 @@ static CYTHON_INLINE int {{set_function}}(char *itemp, PyObject *obj) {
 
 /* Function callbacks (for memoryview object) for dtype object */
 static PyObject *{{get_function}}(const char *itemp); /* proto */
-static int {{set_function}}(const char *itemp, PyObject *obj); /* proto */
+static int {{set_function}}(char *itemp, PyObject *obj); /* proto */
 
 
 /////////////// MemviewObjectToObject ///////////////
@@ -788,7 +788,7 @@ static PyObject *{{get_function}}(const char *itemp) {
     return result;
 }
 
-static int {{set_function}}(const char *itemp, PyObject *obj) {
+static int {{set_function}}(char *itemp, PyObject *obj) {
     Py_INCREF(obj);
     Py_DECREF(*(PyObject **) itemp);
     *(PyObject **) itemp = obj;

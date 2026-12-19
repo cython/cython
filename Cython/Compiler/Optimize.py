@@ -2107,11 +2107,12 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
                 # leave this to Python
                 return node
 
-        cascaded_nodes = list(map(UtilNodes.ResultRefNode, args[1:]))
+        # Evaluate all arguments from left to right before comparing them.
+        cascaded_nodes = list(map(UtilNodes.ResultRefNode, args))
 
         last_result = args[0]
-        for arg_node in cascaded_nodes:
-            result_ref = UtilNodes.ResultRefNode(last_result)
+        first_result_ref = result_ref = cascaded_nodes[0]
+        for arg_node in cascaded_nodes[1:]:
             last_result = ExprNodes.CondExprNode(
                 arg_node.pos,
                 true_val = arg_node,
@@ -2123,7 +2124,10 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
                     operand2 = result_ref,
                     )
                 )
-            last_result = UtilNodes.EvalWithTempExprNode(result_ref, last_result)
+            # All intermediate comparison results must be evaluated before the following cascade.
+            if result_ref is not first_result_ref:
+                last_result = UtilNodes.EvalWithTempExprNode(result_ref, last_result)
+            result_ref = UtilNodes.ResultRefNode(last_result)
 
         for ref_node in cascaded_nodes[::-1]:
             last_result = UtilNodes.EvalWithTempExprNode(ref_node, last_result)
@@ -3877,15 +3881,15 @@ class OptimizeBuiltinCalls(Visitor.NodeRefCleanupMixin,
     def _handle_simple_method_unicode_endswith(self, node, function, args, is_unbound_method):
         return self._inject_tailmatch(
             node, function, args, is_unbound_method, 'str', 'endswith',
-            unicode_tailmatch_utility_code, +1)
+            "unicode_tailmatch", +1)
 
     def _handle_simple_method_unicode_startswith(self, node, function, args, is_unbound_method):
         return self._inject_tailmatch(
             node, function, args, is_unbound_method, 'str', 'startswith',
-            unicode_tailmatch_utility_code, -1)
+            "unicode_tailmatch", -1)
 
     def _inject_tailmatch(self, node, function, args: list, is_unbound_method, type_name: str,
-                          method_name: str, utility_code, direction):
+                          method_name: str, utility_code_name: str, direction):
         """Replace unicode.startswith(...) and unicode.endswith(...)
         by a direct call to the corresponding C-API function.
         """
@@ -3900,14 +3904,26 @@ class OptimizeBuiltinCalls(Visitor.NodeRefCleanupMixin,
 
         if type_name == 'str':
             func_name = "__Pyx_PyUnicode_Tailmatch"
+        elif type_name == 'bytes':
+            func_name = "__Pyx_PyBytes_Tailmatch"  # keep utility function name greppable
         else:
             func_name = f"__Pyx_Py{type_name.capitalize()}_Tailmatch"
+
+        cmp_arg_type = args[1].type
+        if cmp_arg_type.is_pytuple_type:
+            utility_code_name += '_tuple'
+            func_name += 'Tuple'
+        elif cmp_arg_type.is_builtin_type:
+            # Definitely not a tuple.
+            utility_code_name += '_single'
+            func_name += 'Single'
 
         method_call = self._substitute_method_call(
             node, function,
             func_name, self.PyString_Tailmatch_func_type,
             method_name, is_unbound_method, args,
-            utility_code = utility_code)
+            utility_code=UtilityCode.load_cached(utility_code_name, 'StringTools.c'),
+        )
         return method_call.coerce_to(Builtin.bool_type, self.current_env())
 
     PyUnicode_Find_func_type = PyrexTypes.CFuncType(
@@ -4283,23 +4299,23 @@ class OptimizeBuiltinCalls(Visitor.NodeRefCleanupMixin,
     def _handle_simple_method_bytes_endswith(self, node, function, args, is_unbound_method):
         return self._inject_tailmatch(
             node, function, args, is_unbound_method, 'bytes', 'endswith',
-            bytes_tailmatch_utility_code, +1)
+            "bytes_tailmatch", +1)
 
     def _handle_simple_method_bytes_startswith(self, node, function, args, is_unbound_method):
         return self._inject_tailmatch(
             node, function, args, is_unbound_method, 'bytes', 'startswith',
-            bytes_tailmatch_utility_code, -1)
+            "bytes_tailmatch", -1)
 
     '''   # disabled for now, enable when we consider it worth it (see StringTools.c)
     def _handle_simple_method_bytearray_endswith(self, node, function, args, is_unbound_method):
         return self._inject_tailmatch(
             node, function, args, is_unbound_method, 'bytearray', 'endswith',
-            bytes_tailmatch_utility_code, +1)
+            "bytes_tailmatch", +1)
 
     def _handle_simple_method_bytearray_startswith(self, node, function, args, is_unbound_method):
         return self._inject_tailmatch(
             node, function, args, is_unbound_method, 'bytearray', 'startswith',
-            bytes_tailmatch_utility_code, -1)
+            "bytes_tailmatch", -1)
     '''
 
     ### helpers
@@ -4453,10 +4469,6 @@ def optimise_numeric_binop(operator: str, node, ret_type, arg0, arg1):
         arg_order)
 
     return func_cname, utility_code, extra_args, num_type
-
-
-unicode_tailmatch_utility_code = UtilityCode.load_cached('unicode_tailmatch', 'StringTools.c')
-bytes_tailmatch_utility_code = UtilityCode.load_cached('bytes_tailmatch', 'StringTools.c')
 
 
 class ConstantFolding(Visitor.VisitorTransform, SkipDeclarations):
