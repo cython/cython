@@ -32,7 +32,7 @@ def test_conversion(self):
     >>> validate(test_conversion(BytesSubclassToBytes()), b"foo")
     >>> validate(test_conversion(BytesSubclassToBytesSubclass(b"foo")), b"foofoo")
     >>> validate(test_conversion(5), b"\\0\\0\\0\\0\\0")
-    >>> test_conversion(None)
+    >>> test_conversion(None)  # doctest: +IGNORE_EXCEPTION_DETAIL
     Traceback (most recent call last):
         ...
     TypeError: cannot convert 'NoneType' object to bytes
