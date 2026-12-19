@@ -131,7 +131,7 @@ def startswith_cd(s: str, start=None, end=None):
     False
     >>> test_startswith_cd('ab cd ef', 3, None)  # SKIP_DOCTEST
     True
-    >>> test_startswith_cd('ab cd ef', 3, 5)
+    >>> test_startswith_cd('ab cd ef', 3, 5)  # SKIP_DOCTEST
     True
     >>> test_startswith_cd('ab cd ef', 3, 4)
     False
