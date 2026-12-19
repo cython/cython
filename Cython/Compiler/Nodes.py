@@ -9345,18 +9345,22 @@ class GILStatNode(NogilTryFinallyStatNode):
     #   state   string   'gil' or 'nogil'
     #   scope_gil_state_known  bool  For nogil functions this can be False, since they can also be run with gil
     #                           set to False by GilCheck transform
+    #   store_interpreter_state  bool  For nogil functions. This stashes the interpreter state too.
 
     child_attrs = ["condition"] + NogilTryFinallyStatNode.child_attrs
     state_temp = None
     scope_gil_state_known = True
+    store_interpreter_state = False
     internally_generated = False
 
-    def __init__(self, pos, state, body, condition=None, internally_generated=False):
+    def __init__(self, pos, state, body, condition=None, internally_generated=False, store_interpreter_state=False):
         self.state = state
         self.condition = condition
-        self.create_state_temp_if_needed(pos, state, body)
         if internally_generated:
             self.internally_generated = internally_generated
+        if store_interpreter_state:
+            self.store_interpreter_state = store_interpreter_state
+        self.create_state_temp_if_needed(pos, state, body)
         TryFinallyStatNode.__init__(
             self, pos,
             body=body,
@@ -9418,6 +9422,15 @@ class GILStatNode(NogilTryFinallyStatNode):
             code.put_ensure_gil(variable=variable)
             code.funcstate.gil_owned = True
         else:
+            if self.store_interpreter_state:
+                if self.scope_gil_state_known:
+                    code.putln(f"PyInterpreterState *{Naming.interpreter_state_cname} = PyInterpreterState_Get();")
+                else:
+                    code.globalstate.use_utility_code(
+                        UtilityCode.load_cached("GetInterpreterState_UnknownGil", "ModuleSetupCode.c"))
+                    code.putln(
+                        f"PyInterpreterState *{Naming.interpreter_state_cname} = __Pyx_GetInterpreterState_UnknownGil();")
+                code.putln(f"CYTHON_MAYBE_UNUSED_VAR({Naming.interpreter_state_cname});")
             code.put_release_gil(variable=variable, unknown_gil_state=not self.scope_gil_state_known)
             code.funcstate.gil_owned = False
 
@@ -10504,6 +10517,75 @@ class ParallelStatNode(StatNode, ParallelNode):
         """
         self.begin_of_parallel_block = code.insertion_point()
 
+    @classmethod
+    def _put_setup_gil_at_start_of_block(cls, code, needs_gil):
+        code.globalstate.use_utility_code(
+            UtilityCode.load_cached("GlobalInterpreterState", "ModuleSetupCode.c")
+        )
+
+        if needs_gil:
+            # If we need the GIL and don't have OpenMP, just acquire it
+            code.putln("#ifndef _OPENMP")
+            code.put_ensure_gil()
+            code.putln("#endif /* !_OPENMP */")
+
+        code.putln("#ifdef _OPENMP")
+        if cls.avoid_holding_gil_on_entry and needs_gil:
+            code.putln(f"PyThreadState *{Naming.parallel_loop_threadstate};")
+        # Initialize __pyx_gilstate_save to avoid a warning. It wouldn't really be used uninitialized.
+        code.putln("PyGILState_STATE __pyx_gilstate_save = PyGILState_UNLOCKED;")
+        code.putln(f"PyThreadState *{Naming.parallel_perthread_tstate} = NULL;")  # FIXME naming
+        if not needs_gil:
+            code.putln("PyThreadState *_save = NULL;")
+        code.putln(
+            f"if ((!{Naming.interpreter_state_cname}) || omp_get_thread_num() == {Naming.parallel_threadnum}) {{")
+        # For the main thread, use the usual PyGILState_Ensure rather than creating a new threadstate.
+        code.put_ensure_gil(declare_gilstate=False)
+        if not needs_gil:
+            code.putln("Py_UNBLOCK_THREADS")
+        elif cls.avoid_holding_gil_on_entry:
+            code.putln(f"{Naming.parallel_loop_threadstate} = PyEval_SaveThread();")
+        code.putln("} else {")
+        # If we don't need the GIL ourself, then just calling PyThreadState_New is enough to
+        # get it picked up by PyGILState_Ensure, so we can save a bit of time by not acquiring it.
+        code.putln(f"{Naming.parallel_perthread_tstate} = PyThreadState_New({Naming.interpreter_state_cname});")
+        if needs_gil:
+            if cls.avoid_holding_gil_on_entry:
+                code.putln(f"{Naming.parallel_loop_threadstate} = {Naming.parallel_perthread_tstate};")
+            else:
+                code.putln(f"PyEval_RestoreThread({Naming.parallel_perthread_tstate});")
+        code.putln("}")
+        code.putln("#endif /* _OPENMP */")
+
+    @classmethod
+    @contextmanager
+    def _reacquire_gil_at_end_of_block(cls, code, has_gil):
+        code.putln("{")
+        if not has_gil:
+            code.putln("#ifdef _OPENMP")
+            code.putln(f"if ({Naming.parallel_perthread_tstate}) {{")
+            code.putln(f"PyEval_RestoreThread({Naming.parallel_perthread_tstate});")
+            code.putln("} else {")
+            code.putln("Py_BLOCK_THREADS")
+            code.putln("}")
+            code.putln("#else")
+            code.put_ensure_gil(declare_gilstate=True)
+            code.putln("#endif /* _OPENMP */")
+        yield  # body goes here
+        code.putln("#ifdef _OPENMP")
+        code.putln(f"if ({Naming.parallel_perthread_tstate}) {{")
+        code.putln(f"PyThreadState_Clear({Naming.parallel_perthread_tstate});")
+        code.putln("(void)PyEval_SaveThread();")
+        code.putln(f"PyThreadState_Delete({Naming.parallel_perthread_tstate});")
+        code.putln("} else")
+        code.putln("#endif")
+        code.putln("{")
+        # Either the one we set up at the start of the parallel block, or the one we
+        # acquired here.
+        code.put_release_ensured_gil()
+        code.putln("}")
+        code.putln("}")
+
     def end_parallel_block(self, code):
         """
         To ensure all OpenMP threads have thread states, we ensure the GIL
@@ -10521,25 +10603,26 @@ class ParallelStatNode(StatNode, ParallelNode):
             end_code = code
 
             if self.acquire_gil:
-                begin_code.put_ensure_gil(declare_gilstate=True)
+                # All threads must set up a thread state and acquire the GIL
+                self._put_setup_gil_at_start_of_block(begin_code, needs_gil=True)
             else:
+                # All threads must set up a thread state. They do not need to
+                # acquire the GIL.
                 begin_code.putln("#ifdef _OPENMP")
-                begin_code.put_ensure_gil(declare_gilstate=True)
-                begin_code.putln("Py_BEGIN_ALLOW_THREADS")
+                self._put_setup_gil_at_start_of_block(begin_code, needs_gil=False)
                 begin_code.putln("#endif /* _OPENMP */")
 
-            if not self.acquire_gil:
-                end_code.putln("#ifdef _OPENMP")
-                end_code.putln("Py_END_ALLOW_THREADS")
-                end_code.putln("#endif /* _OPENMP */")
-            code.putln("{")
-            if not self.acquire_gil:
-                end_code.putln("#ifndef _OPENMP")
-                end_code.put_ensure_gil(declare_gilstate=True)
-                end_code.putln("#endif /* !_OPENMP */")
-            self.cleanup_temps(end_code)
-            end_code.put_release_ensured_gil()
-            end_code.putln("}")
+            with self._reacquire_gil_at_end_of_block(end_code, self.acquire_gil):
+                self.cleanup_temps(end_code)
+
+            #if not self.acquire_gil:
+            #    end_code.putln("#ifdef _OPENMP")
+            #    end_code.putln("Py_END_ALLOW_THREADS")
+            #    end_code.putln("#endif /* _OPENMP */")
+            #code.putln("{")
+            #self.cleanup_temps(end_code)
+            #end_code.put_release_ensured_gil()
+            #end_code.putln("}")
 
     def trap_parallel_exit(self, code, should_flush=False):
         """
@@ -10701,6 +10784,11 @@ class ParallelStatNode(StatNode, ParallelNode):
             # Cython or Python.
             c.putln("__Pyx_TurnOffSysMonitoringInParallel")
 
+        if self.error_label_used or self.acquire_gil:
+            c.putln("#ifdef _OPENMP")
+            c.putln(f"int {Naming.parallel_threadnum} = omp_get_thread_num();")
+            c.putln("#endif")
+
         # Firstly, always prefer errors over returning, continue or break
         if self.error_label_used:
             c.putln("const char *%s = NULL; int %s = 0, %s = 0;" % self.parallel_pos_info)
@@ -10797,6 +10885,7 @@ class ParallelWithBlockNode(ParallelStatNode):
     num_threads = None
     threading_condition = None
     acquire_gil = False
+    avoid_holding_gil_on_entry = False  # class property
 
     def analyse_declarations(self, env):
         super().analyse_declarations(env)
@@ -10882,6 +10971,10 @@ class ParallelRangeNode(ParallelStatNode):
     nogil = None
     acquire_gil = False
     schedule = None
+
+    # Any firstprivate creates a barrier at least on GCC (and thus
+    # a deadlock if we're using the GIL).
+    avoid_holding_gil_on_entry = True
 
     valid_keyword_arguments = ['schedule', 'nogil', 'num_threads', 'chunksize', 'use_threads_if']
 
@@ -11176,13 +11269,6 @@ class ParallelRangeNode(ParallelStatNode):
             # The end of the parallel region follows, so the loop needs no
             # barrier of its own.
             code.put("#pragma omp for nowait")
-
-        if self.acquire_gil:
-            # Any firstprivate creates a barrier at least on GCC (and thus
-            # a deadlock if we're using the GIL). So at very least we need
-            # a barrier starting the loop
-            acquire_gil_deadlock_avoidance_point.putln(
-                f"PyThreadState *{Naming.parallel_loop_threadstate} = PyEval_SaveThread();")
 
         for entry, op in sorted(self.privates.items()):
             # Don't declare the index variable as a reduction

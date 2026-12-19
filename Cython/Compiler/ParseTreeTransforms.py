@@ -3903,7 +3903,9 @@ class GilCheck(VisitorTransform):
         if (node.nogil or self.nogil_state == Nodes.NoGilState.NoGilScope or
                 (self.nogil_state == Nodes.NoGilState.HasGil and not node.parent)):
             node_was_nogil, node.nogil = node.nogil, False
-            node = Nodes.GILStatNode(node.pos, state='nogil', body=node, internally_generated=True)
+            node = Nodes.GILStatNode(node.pos,
+                state='nogil', body=node,
+                internally_generated=True, store_interpreter_state=True)
             if not node_was_nogil and self.nogil_state == Nodes.NoGilState.NoGilScope:
                 # We're in a "nogil" function, but that doesn't prove we
                 # didn't have the gil
@@ -3933,7 +3935,9 @@ class GilCheck(VisitorTransform):
                 # Even if we intend the block to have the GIL it's easier to release
                 # and reacquire it to void deadlocks.
                 node.acquire_gil = True
-            node = Nodes.GILStatNode(node.pos, state='nogil', body=node, internally_generated=True)
+            node = Nodes.GILStatNode(
+                node.pos, state='nogil', body=node,
+                internally_generated=True, store_interpreter_state=True)
             if self.nogil_state == Nodes.NoGilState.NoGilScope:
                 node.scope_gil_state_known = False
             return self.visit_GILStatNode(node)

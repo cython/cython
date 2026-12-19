@@ -3313,6 +3313,32 @@ static CYTHON_INLINE int __Pyx_UnknownThreadStateMayHaveHadGil(__Pyx_UnknownThre
   #endif
 }
 
+///////////////////// GetInterpreterState_UnknownGil.proto ///////////////////
+
+#if CYTHON_COMPILING_IN_LIMITED_API
+// We can't easily get it and it's only/mostly an optimization so don't bother.
+#define __Pyx_GetInterpreterState_UnknownGil() NULL
+#else
+static PyInterpreterState *__Pyx_GetInterpreterState_UnknownGil(void); /* proto */
+#endif
+
+///////////////////// GetInterpreterState_UnknownGil ///////////////////
+
+#if !CYTHON_COMPILING_IN_LIMITED_API
+static PyInterpreterState *__Pyx_GetInterpreterState_UnknownGil(void) {
+#if CYTHON_COMPILING_IN_PYPY || PY_VERSION_HEX < 0x030C0000
+    return PyGILState_Check() ? PyInterpreterState_Get() : NULL;
+#else
+  #if PY_VERSION_HEX < 0x030d0000
+    PyThreadState *ts = _PyThreadState_UncheckedGet();  // UncheckedGet is a reliable check for the GIL from 3.12 upwards
+  #else
+    PyThreadState *ts = PyThreadState_GetUnchecked();
+  #endif
+  return ts ? PyThreadState_GetInterpreter(ts) : NULL;
+#endif
+}
+#endif
+
 ///////////////////// AddModuleRef.proto ///////////////////////
 
 #if ((CYTHON_COMPILING_IN_CPYTHON_FREETHREADING && PY_VERSION_HEX < 0x030F00a3) || \
@@ -3377,3 +3403,9 @@ static CYTHON_INLINE int __Pyx_UnknownThreadStateMayHaveHadGil(__Pyx_UnknownThre
       return module;
   }
 #endif
+
+///////////////////// GlobalInterpreterState.proto /////////////////////
+//@substitute: naming
+
+// Functions can redeclare this in a local scope to provide a non-null value.
+PyInterpreterState * const $interpreter_state_cname = NULL;
