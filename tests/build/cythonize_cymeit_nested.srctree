@@ -1,0 +1,8 @@
+CYTHONIZE bench_package/module.pyx --timeit "square(x)" --setup "x = 5"
+
+######## bench_package/__init__.py ########
+
+######## bench_package/module.pyx ########
+
+def square(x):
+    return x * x
