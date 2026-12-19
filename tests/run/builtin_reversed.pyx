@@ -1,6 +1,13 @@
 import cython
 
 
+def test_empty():
+    """
+    >>> test_empty()
+    """
+    for l in reversed(()):
+        print(l, cython.typeof(l))
+
 def test_missing_type(l1):
     """
     >>> test_missing_type([1, 2])
