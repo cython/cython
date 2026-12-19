@@ -13067,6 +13067,8 @@ class NumBinopNode(BinopNode):
         if self.type.is_complex:
             self.infix = False
         if (self.type.is_int
+                and (type1.is_int or type1.is_enum)
+                and (type2.is_int or type2.is_enum)
                 and env.directives['overflowcheck']
                 and self.operator in self.overflow_op_names):
             if (self.operator in ('+', '*')
