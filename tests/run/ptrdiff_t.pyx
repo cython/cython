@@ -66,9 +66,8 @@ def test_ptr_sub_overflowcheck(const int[::1] view, ptrdiff_t offset=0):
     (3, -3, 3, -3, 3)
     >>> test_ptr_sub_overflowcheck(a, 2)
     (5, -1, 5, -1, 5)
-    >>> test_ptr_sub_overflowcheck_max(a)  # doctest: +ELLIPSIS
+    >>> test_ptr_sub_overflowcheck_max(a)
     Traceback (most recent call last):
-    ...
     OverflowError: value too large
     """
     cdef int arr[5]
@@ -92,9 +91,8 @@ def test_ptr_sub_overflowcheck_nofold(const int[::1] view, ptrdiff_t offset=0):
     >>> a = array('i', range(5))
     >>> test_ptr_sub_overflowcheck_nofold(a, 2)
     5
-    >>> test_ptr_sub_overflowcheck_max_nofold(a)  # doctest: +ELLIPSIS
+    >>> test_ptr_sub_overflowcheck_max_nofold(a)
     Traceback (most recent call last):
-    ...
     OverflowError: value too large
     """
     cdef const int *p1 = &view[1]
