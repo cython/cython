@@ -2605,7 +2605,7 @@ class OptimizeBuiltinCalls(Visitor.NodeRefCleanupMixin,
     def _handle_simple_function_bytes(self, node, function, pos_args):
         if len(pos_args) != 1:
             if len(pos_args) == 0:
-                value=BytesLiteral()
+                value = BytesLiteral()
                 value.encoding = "ascii"
                 return ExprNodes.BytesNode(node.pos, value=value)
             return node
