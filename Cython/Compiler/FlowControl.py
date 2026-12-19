@@ -1188,9 +1188,15 @@ class ControlFlowAnalysis(CythonTransform):
     def visit_ForInStatNode(self, node):
         condition_block = self.flow.nextblock()
         next_block = self.flow.newblock()
-        # Condition with iterator
         self.flow.loops.append(LoopDescr(next_block, condition_block))
-        self._visit(node.iterator)
+        # Evaluate the loop inputs before assigning the target or marking reductions.
+        if isinstance(node, Nodes.ParallelRangeNode):
+            self.visitchildren(node, ('args',))
+            for option in (node.threading_condition, node.chunksize, node.num_threads):
+                if option is not None:
+                    self._visit(option)
+        else:
+            self._visit(node.iterator)
         condition_block_end = self.flow.block
         # Target assignment
         self.flow.nextblock()
@@ -1200,7 +1206,12 @@ class ControlFlowAnalysis(CythonTransform):
         elif isinstance(node, Nodes.AsyncForStatNode):
             # not entirely correct, but good enough for now
             self.mark_assignment(node.target, node.item)
-        elif isinstance(node, Nodes.ParallelRangeNode):  # Parallel
+        elif isinstance(node, Nodes.ParallelRangeNode):
+            for private_node in node.assigned_nodes:
+                entry = private_node.entry
+                entry.error_on_uninitialized = True
+                if node.assignments[entry][1]:
+                    self.reductions.add(entry)
             self.mark_parallel_forloop_assignment(node)
         else:
             assert False, type(node)
@@ -1241,13 +1252,6 @@ class ControlFlowAnalysis(CythonTransform):
         # been previously issued
         if hasattr(node.target, 'entry'):
             self.reductions = set(reductions)
-
-            for private_node in node.assigned_nodes:
-                private_node.entry.error_on_uninitialized = True
-                pos, reduction = node.assignments[private_node.entry]
-                if reduction:
-                    self.reductions.add(private_node.entry)
-
             node = self.visit_ForInStatNode(node)
 
         self.reductions = reductions
