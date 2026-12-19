@@ -356,6 +356,7 @@ hidden_builtin_types = [
     'dict_values',
     'dict_items',
     'zip',
+    'reversed'
 ]
 
 builtin_types_table = [
@@ -370,6 +371,7 @@ builtin_types_table = [
     ("dict_values", "&PyDictValues_Type", []),
     ("dict_items", "&PyDictItems_Type", []),
     ("zip", "&PyZip_Type", []),
+    ("reversed", "&PyReversed_Type", []),
 
     ("complex", "&PyComplex_Type", [BuiltinAttribute('cval', field_type_name = 'Py_complex'),
                                     BuiltinAttribute('real', 'cval.real', field_type = PyrexTypes.c_double_type),
@@ -759,6 +761,11 @@ def find_return_type_of_builtin_function(pos, env, argument_types, function_name
         item_type = tuple_type.specialize_here(pos, env, zipped_element_types)
         zip_type = builtin_types[function_name]
         return zip_type.specialize_here(pos, env, [item_type])
+    if function_name == 'reversed':
+        arg_t = argument_types[0]
+        item_type = arg_t.infer_iterator_type() if arg_t.supports_container_type else PyrexTypes.py_object_type
+        reversed_type = builtin_types[function_name]
+        return reversed_type.specialize_here(pos, env, [item_type])
     return PyrexTypes.py_object_type
 
 unsafe_compile_time_methods = {
