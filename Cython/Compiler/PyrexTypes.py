@@ -3982,6 +3982,19 @@ class CFuncType(CType):
     def opt_arg_cname(self, arg_name):
         return self.op_arg_struct.base_type.scope.lookup(arg_name).cname
 
+    def argument_count_error(self, actual_nargs):
+        max_nargs = len(self.args)
+        min_nargs = max_nargs - self.optional_arg_count
+        if actual_nargs < min_nargs or (not self.has_varargs and actual_nargs > max_nargs):
+            if max_nargs == min_nargs and not self.has_varargs:
+                expectation = max_nargs
+            elif actual_nargs < min_nargs:
+                expectation = f"at least {min_nargs}"
+            else:
+                expectation = f"at most {max_nargs}"
+            return f"Call with wrong number of arguments (expected {expectation}, got {actual_nargs})"
+        return None
+
     # Methods that deal with Fused Types
     # All but map_with_specific_entries should be called only on functions
     # with fused types (and not on their corresponding specific versions).
@@ -5996,16 +6009,8 @@ def best_match(arg_types, functions, fail_if_empty=False, arg_is_lvalue_array=No
             errors.append((func, error_mesg))
             continue
         # Check no. of args
-        max_nargs = len(func_type.args)
-        min_nargs = max_nargs - func_type.optional_arg_count
-        if actual_nargs < min_nargs or (not func_type.has_varargs and actual_nargs > max_nargs):
-            if max_nargs == min_nargs and not func_type.has_varargs:
-                expectation = max_nargs
-            elif actual_nargs < min_nargs:
-                expectation = f"at least {min_nargs}"
-            else:
-                expectation = f"at most {max_nargs}"
-            errors.append((func, f"Call with wrong number of arguments (expected {expectation}, got {actual_nargs})"))
+        if error_mesg := func_type.argument_count_error(actual_nargs):
+            errors.append((func, error_mesg))
             continue
         if func_type.templates:
             # For any argument/parameter pair A/P, if P is a forwarding reference,
