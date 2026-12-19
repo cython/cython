@@ -31,6 +31,7 @@ def test_conversion(self):
     >>> validate(test_conversion(ObjectToBytes()), b"foo")
     >>> validate(test_conversion(BytesSubclassToBytes()), b"foo")
     >>> validate(test_conversion(BytesSubclassToBytesSubclass(b"foo")), b"foofoo")
+    >>> validate(test_conversion(5), b"\\0\\0\\0\\0\\0")
     >>> test_conversion(None)
     Traceback (most recent call last):
         ...

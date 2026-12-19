@@ -1553,13 +1553,19 @@ static PyObject *__Pyx__PyObject_Unicode(PyObject *obj) {
 #endif
 
 //////////////////// PyObject_Bytes.proto ////////////////////
+//@requires: ObjectHandling.c::PyObjectCallOneArg
 
+// Note that unlike PyObject_Bytes this also handles integer arguments (which produce empty strings)
 #if __PYX_LIMITED_VERSION_HEX >= 0x03100000
 #define __Pyx_PyObject_Bytes(obj) \
-    (likely(PyBytes_CheckExact(obj)) ? __Pyx_NewRef(obj) : PyObject_Bytes(obj))
+    (likely(PyBytes_CheckExact(obj)) ? \
+        __Pyx_NewRef(obj) : \
+        __Pyx_PyObject_CallOneArg((PyObject*)&PyBytes_Type, obj))
 #else
 #define __Pyx_PyObject_Bytes(obj) \
-    (likely(PyBytes_CheckExact(obj)) ? __Pyx_NewRef(obj) : __Pyx__PyObject_Bytes(PyObject_Bytes(obj)))
+    (likely(PyBytes_CheckExact(obj)) ? \
+        __Pyx_NewRef(obj) : \
+        __Pyx__PyObject_Bytes(__Pyx_PyObject_CallOneArg((PyObject*)&PyBytes_Type, obj)))
 static PyObject *__Pyx__PyObject_Bytes(PyObject *obj); /* proto */
 #endif
 
