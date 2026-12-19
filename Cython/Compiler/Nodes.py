@@ -10519,14 +10519,17 @@ class ParallelStatNode(StatNode, ParallelNode):
                 begin_code.putln("#endif /* _OPENMP */")
 
             if not self.acquire_gil:
-                end_code.putln_openmp("Py_END_ALLOW_THREADS")
-            self.cleanup_temps(end_code)
-            if self.acquire_gil:
-                end_code.put_release_ensured_gil()
-            else:
                 end_code.putln("#ifdef _OPENMP")
-                end_code.put_release_ensured_gil()
+                end_code.putln("Py_END_ALLOW_THREADS")
                 end_code.putln("#endif /* _OPENMP */")
+            code.putln("{")
+            if not self.acquire_gil:
+                end_code.putln("#ifndef _OPENMP")
+                end_code.put_ensure_gil(declare_gilstate=True)
+                end_code.putln("#endif /* !_OPENMP */")
+            self.cleanup_temps(end_code)
+            end_code.put_release_ensured_gil()
+            end_code.putln("}")
 
     def trap_parallel_exit(self, code, should_flush=False):
         """
