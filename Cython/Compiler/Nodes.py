@@ -10510,24 +10510,23 @@ class ParallelStatNode(StatNode, ParallelNode):
         if self.error_label_used or self.acquire_gil:
             end_code = code
 
-            begin_code.putln("#ifdef _OPENMP")
-            begin_code.put_ensure_gil(declare_gilstate=True)
-            if not self.acquire_gil:
+            if self.acquire_gil:
+                begin_code.put_ensure_gil(declare_gilstate=True)
+            else:
+                begin_code.putln("#ifdef _OPENMP")
+                begin_code.put_ensure_gil(declare_gilstate=True)
                 begin_code.putln("Py_BEGIN_ALLOW_THREADS")
-            begin_code.putln("#endif /* _OPENMP */")
+                begin_code.putln("#endif /* _OPENMP */")
 
-            end_code.putln("#ifdef _OPENMP")
             if not self.acquire_gil:
-                end_code.putln("Py_END_ALLOW_THREADS")
-            end_code.putln("#else")
-            end_code.put_safe("{\n")
-            end_code.put_ensure_gil()
-            end_code.putln("#endif /* _OPENMP */")
+                end_code.putln_openmp("Py_END_ALLOW_THREADS")
             self.cleanup_temps(end_code)
-            end_code.put_release_ensured_gil()
-            end_code.putln("#ifndef _OPENMP")
-            end_code.put_safe("}\n")
-            end_code.putln("#endif /* _OPENMP */")
+            if self.acquire_gil:
+                end_code.put_release_ensured_gil()
+            else:
+                end_code.putln("#ifdef _OPENMP")
+                end_code.put_release_ensured_gil()
+                end_code.putln("#endif /* _OPENMP */")
 
     def trap_parallel_exit(self, code, should_flush=False):
         """
