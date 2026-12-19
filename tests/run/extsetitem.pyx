@@ -181,8 +181,8 @@ class SetItemExtSequenceSmallInt:
     Traceback (most recent call last):
     NotImplementedError: Subscript deletion not supported by extsetitem.SetItemExtSequenceSmallInt
 
-    >>> implements_slot(s, 'mp_ass_subscript')
-    False
+    >>> slot_is_empty(s, 'mp_ass_subscript')
+    True
     >>> implements_slot(s, 'sq_ass_item')
     True
     """

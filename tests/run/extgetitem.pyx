@@ -149,8 +149,8 @@ class GetItemExtSequenceSmallInt:
     >>> s = GetItemExtSequenceSmallInt()
     >>> s[1]
     get 1
-    >>> implements_slot(s, 'mp_subscript')
-    False
+    >>> slot_is_empty(s, 'mp_subscript')
+    True
     >>> implements_slot(s, 'sq_item')
     True
     """
