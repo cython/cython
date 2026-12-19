@@ -157,11 +157,16 @@ def generate_shared_module(options):
         )
 
     # We know what code is being included so we can set good default compatibility settings ourself
+    options.compiler_directives = dict(options.compiler_directives)
     options.compiler_directives.setdefault('freethreading_compatible', True)
     options.compiler_directives.setdefault(
         'subinterpreters_compatible',
         "no" if selected_features is None or 'MemoryView' in selected_features else "own_gil"
     )
+    # The shared utility module has no real .pyx source file, so tracing or profiling it
+    # would emit references to a non-existent file and break coverage analysis.
+    options.compiler_directives['linetrace'] = False
+    options.compiler_directives['profile'] = False
 
     context = Main.Context.from_options(options)
     scope = Symtab.ModuleScope('MemoryView', parent_module = None, context = context, is_package=False)
