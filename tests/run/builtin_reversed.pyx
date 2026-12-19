@@ -1,0 +1,80 @@
+import cython
+
+
+def test_missing_type(l1):
+    """
+    >>> test_missing_type([1, 2])
+    (2, 'Python object')
+    (1, 'Python object')
+    """
+    for l in reversed(l1):
+        print(l, cython.typeof(l))
+
+def test_c_type():
+    """
+    >>> test_c_type()
+    (2, 'int')
+    (1, 'int')
+    """
+    l1: list[cython.int] = [1, 2]
+    for l in reversed(l1):
+        print(l, cython.typeof(l))
+
+cdef class A:
+    pass
+
+cdef class B(A):
+    pass
+
+def test_common_type1():
+    """
+    >>> test_common_type1()
+    A
+    A
+    """
+    l1: tuple[A, B] = (A(), B()) # Common type: A
+    for l in reversed(l1):
+        print(cython.typeof(l))
+
+def test_common_type2():
+    """
+    >>> test_common_type2()
+    A
+    A
+    """
+    l2: tuple[B, A] = (B(), A()) # Common type: A
+    for l in reversed(l2):
+        print(cython.typeof(l))
+
+def test_common_type3():
+    """
+    >>> test_common_type3()
+    B
+    B
+    """
+    l3: tuple[B, B] = (B(), B()) # Common type: B
+    for l in reversed(l3):
+        print(cython.typeof(l))
+
+def test_common_type4():
+    """
+    >>> test_common_type4()
+    Python object
+    Python object
+    """
+    l4: tuple[A, int] = (A(), 5) # Common type: python object
+    for l in reversed(l4):
+        print(cython.typeof(l))
+
+def _reversed(l):
+    return "Custom reversed"
+
+def test_overriden_reversed():
+    """
+    >>> test_overriden_reversed()
+    """
+    l = []
+    reversed = _reversed
+    assert reversed(l) == "Custom reversed", reversed(l)
+
+
