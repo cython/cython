@@ -67,9 +67,9 @@ def test_str(s: str):
     for l in reversed('abc'):
         print(l, cython.typeof(l))
 
-def test_set(s: set[int]):  #doctest: +ELLIPSIS
+def test_set(s: set[int]):
     """
-    >>> test_set(set({1, 2, 3}))
+    >>> test_set(set({1, 2, 3}))  #doctest: +ELLIPSIS
     Traceback (most recent call last):
     ...
     TypeError: 'set' object is not reversible
