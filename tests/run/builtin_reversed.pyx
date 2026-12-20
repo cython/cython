@@ -8,6 +8,16 @@ def test_empty():
     for l in reversed(()):
         print(l, cython.typeof(l))
 
+def test_noniterable():
+    """
+    >>> test_noniterable()  #doctest: +ELLIPSIS
+    Traceback (most recent call last):
+    ...
+    TypeError: 'int' object is not reversible
+    """
+    for l in reversed(1):
+        print(l, cython.typeof(l))
+
 def test_missing_type(l1):
     """
     >>> test_missing_type([1, 2])
@@ -25,6 +35,46 @@ def test_c_type():
     """
     l1: list[cython.int] = [1, 2]
     for l in reversed(l1):
+        print(l, cython.typeof(l))
+
+def test_bytes(b: bytes):
+    """
+    >>> test_bytes(b'abc')
+    (99, 'unsigned char')
+    (98, 'unsigned char')
+    (97, 'unsigned char')
+    (99, 'unsigned char')
+    (98, 'unsigned char')
+    (97, 'unsigned char')
+    """
+    for l in reversed(b):
+        print(l, cython.typeof(l))
+    for l in reversed(b'abc'):
+        print(l, cython.typeof(l))
+
+def test_str(s: str):
+    """
+    >>> test_str('abc')
+    ('c', 'Py_UCS4')
+    ('b', 'Py_UCS4')
+    ('a', 'Py_UCS4')
+    ('c', 'Py_UCS4')
+    ('b', 'Py_UCS4')
+    ('a', 'Py_UCS4')
+    """
+    for l in reversed(s):
+        print(l, cython.typeof(l))
+    for l in reversed('abc'):
+        print(l, cython.typeof(l))
+
+def test_set(s: set[int]):  #doctest: +ELLIPSIS
+    """
+    >>> test_set(set({1, 2, 3}))
+    Traceback (most recent call last):
+    ...
+    TypeError: 'set' object is not reversible
+    """
+    for l in reversed(s):
         print(l, cython.typeof(l))
 
 cdef class A:
