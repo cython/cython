@@ -9424,7 +9424,7 @@ class GILStatNode(NogilTryFinallyStatNode):
         else:
             if self.store_interpreter_state:
                 if self.scope_gil_state_known:
-                    code.putln(f"PyInterpreterState *{Naming.interpreter_state_cname} = PyInterpreterState_Get();")
+                    code.putln(f"PyInterpreterState *{Naming.interpreter_state_cname} = __Pyx_InterpreterState_Get();")
                 else:
                     code.globalstate.use_utility_code(
                         UtilityCode.load_cached("GetInterpreterState_UnknownGil", "ModuleSetupCode.c"))

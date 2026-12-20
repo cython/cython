@@ -1362,6 +1362,14 @@ extern "C"
 PyAPI_FUNC(void *) PyMem_Calloc(size_t nelem, size_t elsize); /* proto */
 #endif
 
+#if CYTHON_COMPILING_IN_PYPY
+// We see crashes in PyThreadState_New in PyPy when I try to use this interpreter state.
+// Since it's only an optimization, disable it rather than using PyThreadState_Get()->interp
+#define __Pyx_InterpreterState_Get() NULL
+#else
+#define __Pyx_InterpreterState_Get() PyInterpreterState_Get()
+#endif
+
 #if CYTHON_COMPILING_IN_LIMITED_API
 // returns 1 for success and 0 for failure to enable it to be chained in an &&
 static int __Pyx_init_co_variable(PyObject *inspect, const char* name, int *write_to) {
@@ -3315,8 +3323,9 @@ static CYTHON_INLINE int __Pyx_UnknownThreadStateMayHaveHadGil(__Pyx_UnknownThre
 
 ///////////////////// GetInterpreterState_UnknownGil.proto ///////////////////
 
-#if CYTHON_COMPILING_IN_LIMITED_API
-// We can't easily get it and it's only/mostly an optimization so don't bother.
+#if CYTHON_COMPILING_IN_LIMITED_API || CYTHON_COMPILING_IN_PYPY
+// In the Limited API we can't easily get it. In PyPy it crashes when we try to
+// use PyThreadState_New. Since it's only/mostly an optimization, don't bother.
 #define __Pyx_GetInterpreterState_UnknownGil() NULL
 #else
 static PyInterpreterState *__Pyx_GetInterpreterState_UnknownGil(void); /* proto */
@@ -3324,9 +3333,9 @@ static PyInterpreterState *__Pyx_GetInterpreterState_UnknownGil(void); /* proto 
 
 ///////////////////// GetInterpreterState_UnknownGil ///////////////////
 
-#if !CYTHON_COMPILING_IN_LIMITED_API
+#if !(CYTHON_COMPILING_IN_LIMITED_API || CYTHON_COMPILING_IN_PYPY)
 static PyInterpreterState *__Pyx_GetInterpreterState_UnknownGil(void) {
-#if CYTHON_COMPILING_IN_PYPY || PY_VERSION_HEX < 0x030C0000
+#if PY_VERSION_HEX < 0x030C0000
     return PyGILState_Check() ? PyInterpreterState_Get() : NULL;
 #else
   #if PY_VERSION_HEX < 0x030d0000
