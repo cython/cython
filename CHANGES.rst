@@ -120,6 +120,10 @@ Other changes
   could pass them though ``Py_ssize_t`` even though the declared argument type would have accepted them.
   (Github issue :issue:`8211`)
 
+* Converting a Python integer to an unscoped C++ enum could generate an invalid C++ cast
+  when ``-1`` is not part of the enum values.
+  (Github issue :issue:`8260`)
+
 * ``cython.typeof(cython.cast(…))`` failed to report the correct type from the cast.
   Patch by vinilpolepalli.  (Github issue :issue:`7366`)
 
