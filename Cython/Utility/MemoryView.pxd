@@ -97,7 +97,7 @@ cdef int transpose_memslice({{memviewslice_name}} *memslice) except -1 nogil
 @cname('__pyx_memoryview_fromslice')
 cdef memoryview_fromslice({{memviewslice_name}} memviewslice,
                           int ndim,
-                          object (*to_object_func)(char *),
+                          object (*to_object_func)(const char *),
                           to_dtype_func_type to_dtype_func,
                           bint dtype_is_object)
 

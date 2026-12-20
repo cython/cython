@@ -254,6 +254,11 @@ static int __Pyx_ValidateAndInit_memviewslice(
     }
 
     buf = &memview->view;
+    if (unlikely((buf_flags & PyBUF_WRITABLE) && buf->readonly)) {
+        PyErr_SetString(PyExc_ValueError,
+                "Cannot create writable memory view from read-only memoryview");
+        goto fail;
+    }
     if (unlikely(buf->ndim != ndim)) {
         PyErr_Format(PyExc_ValueError,
                 "Buffer has wrong number of dimensions (expected %d, got %d)",
@@ -772,7 +777,7 @@ static CYTHON_INLINE int {{set_function}}(char *itemp, PyObject *obj) {
 
 /* Function callbacks (for memoryview object) for dtype object */
 static PyObject *{{get_function}}(const char *itemp); /* proto */
-static int {{set_function}}(const char *itemp, PyObject *obj); /* proto */
+static int {{set_function}}(char *itemp, PyObject *obj); /* proto */
 
 
 /////////////// MemviewObjectToObject ///////////////
@@ -783,7 +788,7 @@ static PyObject *{{get_function}}(const char *itemp) {
     return result;
 }
 
-static int {{set_function}}(const char *itemp, PyObject *obj) {
+static int {{set_function}}(char *itemp, PyObject *obj) {
     Py_INCREF(obj);
     Py_DECREF(*(PyObject **) itemp);
     *(PyObject **) itemp = obj;

@@ -2,7 +2,6 @@
 
 set -x
 
-GCC_VERSION=${GCC_VERSION:=10}
 PYTHON=${PYTHON:=python}
 
 # Set up compilers
@@ -57,6 +56,7 @@ else
 fi
 
 PYTHON_SYS_VERSION=$($PYTHON -c 'import sys; print(sys.version)')
+PYTHON_IS_WIN32=$($PYTHON -c 'import sys; print(int(sys.platform == "win32" and sys.maxsize < 2**32))')
 
 # Log versions in use
 echo "===================="
@@ -90,10 +90,11 @@ if [[ $PYTHON_VERSION != *"t" && $PYTHON_VERSION != *"-dev" && $PYTHON_VERSION !
   # On the "dev" builds it varies whether it's possible to build it so also drop it.
   $PYTHON -m pip install --no-cache-dir -U twine || exit 1
 fi
-if [[ $PYTHON_VERSION != *"-dev" ]]; then
+if [[ $PYTHON_VERSION != *"-dev" && $PYTHON_IS_WIN32 == "0" ]]; then
   $PYTHON -m pip install --no-cache-dir --pre -r test-requirements.txt || exit 1
 elif [[ ! "$SANITIZER_CFLAGS" ]]; then
   # Install packages one by one, allowing failures due to missing recent wheels.
+  # On win32, Numpy is known to fail (since it's now at a low support tier).
   cat test-requirements.txt | while read package; do python -m pip install --no-cache-dir --pre --only-binary ":all:" "$package" || true; done
 fi
 if [[ $PYTHON_VERSION == "3.13"* ]]; then
@@ -174,8 +175,12 @@ if [[ $NO_CYTHON_COMPILE != "1" && $PYTHON_VERSION != "pypy"* ]]; then
   # It looks like parallel build may be causing occasional link failures on Windows
   # "with exit code 1158". DW isn't completely sure of this, but has disabled it in
   # the hope it helps
-  SETUP_ARGS="$SETUP_ARGS
-    $($PYTHON -c 'import sys; print("-j5" if not sys.platform.startswith("win") else "")')"
+  if [[ $PYTHON_VERSION == "graalpy"* ]]; then
+    SETUP_ARGS="$SETUP_ARGS -j1"
+  else
+    SETUP_ARGS="$SETUP_ARGS
+      $($PYTHON -c 'import sys; print("-j5" if not sys.platform.startswith("win") else "")')"
+  fi
 
   CFLAGS=$BUILD_CFLAGS \
     $PYTHON setup.py build_ext -i $SETUP_ARGS || exit 1

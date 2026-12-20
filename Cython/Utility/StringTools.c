@@ -897,16 +897,12 @@ static int __Pyx_Py_UNICODE_{{method_name.upper()}}(Py_UCS4 uchar) {
 #endif
 
 
-/////////////// unicode_tailmatch.proto ///////////////
+/////////////// unicode_tailmatch_tuple.proto ///////////////
 
-static int __Pyx_PyUnicode_Tailmatch(
-    PyObject* s, PyObject* substr, Py_ssize_t start, Py_ssize_t end, int direction); /*proto*/
+static int __Pyx_PyUnicode_TailmatchTuple(
+    PyObject* s, PyObject* substrings, Py_ssize_t start, Py_ssize_t end, int direction); /*proto*/
 
-/////////////// unicode_tailmatch ///////////////
-
-// Python's unicode.startswith() and unicode.endswith() support a
-// tuple of prefixes/suffixes, whereas it's much more common to
-// test for a single unicode string.
+/////////////// unicode_tailmatch_tuple ///////////////
 
 static int __Pyx_PyUnicode_TailmatchTuple(PyObject* s, PyObject* substrings,
                                           Py_ssize_t start, Py_ssize_t end, int direction) {
@@ -932,6 +928,25 @@ static int __Pyx_PyUnicode_TailmatchTuple(PyObject* s, PyObject* substrings,
     return 0;
 }
 
+
+/////////////// unicode_tailmatch_single.proto ///////////////
+
+#define __Pyx_PyUnicode_TailmatchSingle(s, substr, start, end, direction) \
+    ((int) PyUnicode_Tailmatch(s, substr, start, end, direction))
+
+    
+/////////////// unicode_tailmatch.proto ///////////////
+
+static int __Pyx_PyUnicode_Tailmatch(
+    PyObject* s, PyObject* substr, Py_ssize_t start, Py_ssize_t end, int direction); /*proto*/
+
+/////////////// unicode_tailmatch ///////////////
+//@requires: unicode_tailmatch_tuple
+
+// Python's unicode.startswith() and unicode.endswith() support a
+// tuple of prefixes/suffixes, whereas it's much more common to
+// test for a single unicode string.
+
 static int __Pyx_PyUnicode_Tailmatch(PyObject* s, PyObject* substr,
                                      Py_ssize_t start, Py_ssize_t end, int direction) {
     if (unlikely(PyTuple_Check(substr))) {
@@ -941,16 +956,14 @@ static int __Pyx_PyUnicode_Tailmatch(PyObject* s, PyObject* substr,
 }
 
 
-/////////////// bytes_tailmatch.proto ///////////////
+/////////////// bytes_tailmatch_single.proto ///////////////
 
-static int __Pyx_PyBytes_SingleTailmatch(PyObject* self, PyObject* arg,
+static int __Pyx_PyBytes_TailmatchSingle(PyObject* self, PyObject* arg,
                                          Py_ssize_t start, Py_ssize_t end, int direction); /*proto*/
-static int __Pyx_PyBytes_Tailmatch(PyObject* self, PyObject* substr,
-                                   Py_ssize_t start, Py_ssize_t end, int direction); /*proto*/
 
-/////////////// bytes_tailmatch ///////////////
+/////////////// bytes_tailmatch_single ///////////////
 
-static int __Pyx_PyBytes_SingleTailmatch(PyObject* self, PyObject* arg,
+static int __Pyx_PyBytes_TailmatchSingle(PyObject* self, PyObject* arg,
                                          Py_ssize_t start, Py_ssize_t end, int direction) {
     char* self_ptr;
     Py_ssize_t self_len;
@@ -1046,6 +1059,34 @@ static int __Pyx_PyBytes_SingleTailmatch(PyObject* self, PyObject* arg,
     return retval;
 }
 
+
+/////////////// bytes_tailmatch.proto ///////////////
+
+static int __Pyx_PyBytes_Tailmatch(PyObject* self, PyObject* substr,
+                                   Py_ssize_t start, Py_ssize_t end, int direction); /*proto*/
+
+/////////////// bytes_tailmatch ///////////////
+//@requires: bytes_tailmatch_tuple
+//@requires: bytes_tailmatch_single
+
+static int __Pyx_PyBytes_Tailmatch(PyObject* self, PyObject* substr,
+                                   Py_ssize_t start, Py_ssize_t end, int direction) {
+    if (unlikely(PyTuple_Check(substr))) {
+        return __Pyx_PyBytes_TailmatchTuple(self, substr, start, end, direction);
+    }
+
+    return __Pyx_PyBytes_TailmatchSingle(self, substr, start, end, direction);
+}
+
+
+/////////////// bytes_tailmatch_tuple.proto ///////////////
+
+static int __Pyx_PyBytes_TailmatchTuple(PyObject* self, PyObject* substrings,
+                                        Py_ssize_t start, Py_ssize_t end, int direction); /*proto*/
+
+/////////////// bytes_tailmatch_tuple ///////////////
+//@requires: bytes_tailmatch_single
+
 static int __Pyx_PyBytes_TailmatchTuple(PyObject* self, PyObject* substrings,
                                         Py_ssize_t start, Py_ssize_t end, int direction) {
     Py_ssize_t i, count = __Pyx_PyTuple_GET_SIZE(substrings);
@@ -1055,12 +1096,12 @@ static int __Pyx_PyBytes_TailmatchTuple(PyObject* self, PyObject* substrings,
     for (i = 0; i < count; i++) {
         int result;
 #if CYTHON_ASSUME_SAFE_MACROS && !CYTHON_AVOID_BORROWED_REFS
-        result = __Pyx_PyBytes_SingleTailmatch(self, PyTuple_GET_ITEM(substrings, i),
+        result = __Pyx_PyBytes_TailmatchSingle(self, PyTuple_GET_ITEM(substrings, i),
                                                start, end, direction);
 #else
         PyObject* sub = __Pyx_PySequence_ITEM(substrings, i);
         if (unlikely(!sub)) return -1;
-        result = __Pyx_PyBytes_SingleTailmatch(self, sub, start, end, direction);
+        result = __Pyx_PyBytes_TailmatchSingle(self, sub, start, end, direction);
         Py_DECREF(sub);
 #endif
         if (result) {
@@ -1068,15 +1109,6 @@ static int __Pyx_PyBytes_TailmatchTuple(PyObject* self, PyObject* substrings,
         }
     }
     return 0;
-}
-
-static int __Pyx_PyBytes_Tailmatch(PyObject* self, PyObject* substr,
-                                   Py_ssize_t start, Py_ssize_t end, int direction) {
-    if (unlikely(PyTuple_Check(substr))) {
-        return __Pyx_PyBytes_TailmatchTuple(self, substr, start, end, direction);
-    }
-
-    return __Pyx_PyBytes_SingleTailmatch(self, substr, start, end, direction);
 }
 
 
@@ -1530,5 +1562,62 @@ static CYTHON_INLINE PyObject* __Pyx_PyUnicode_Unicode(PyObject *obj) {
 
 //////////////////// PyObject_Unicode.proto ////////////////////
 
+#if __PYX_LIMITED_VERSION_HEX >= 0x03100000
 #define __Pyx_PyObject_Unicode(obj) \
     (likely(PyUnicode_CheckExact(obj)) ? __Pyx_NewRef(obj) : PyObject_Str(obj))
+#else
+#define __Pyx_PyObject_Unicode(obj) \
+    (likely(PyUnicode_CheckExact(obj)) ? __Pyx_NewRef(obj) : __Pyx__PyObject_Unicode(PyObject_Str(obj)))
+static PyObject *__Pyx__PyObject_Unicode(PyObject *obj); /* proto */
+#endif
+
+////////////////////  PyObject_Unicode /////////////////////////
+
+#if __PYX_LIMITED_VERSION_HEX < 0x03100000
+static PyObject *__Pyx__PyObject_Unicode(PyObject *obj) {
+    if (unlikely(obj == NULL) || likely(PyUnicode_CheckExact(obj))) {
+        return obj;
+    }
+    // Internally this ends converting to an exact unicode pretty efficiently,
+    // and works in both regular and limited API. So it's an easy way of implementing the corner case.
+    return PyUnicode_Substring(obj, 0, PY_SSIZE_T_MAX);
+}
+#endif
+
+//////////////////// PyObject_Bytes.proto ////////////////////
+//@requires: ObjectHandling.c::PyObjectCallOneArg
+
+// Note that unlike PyObject_Bytes this also handles integer arguments (which produce empty strings)
+#if __PYX_LIMITED_VERSION_HEX >= 0x03100000
+#define __Pyx_PyObject_Bytes(obj) \
+    (likely(PyBytes_CheckExact(obj)) ? \
+        __Pyx_NewRef(obj) : \
+        __Pyx_PyObject_CallOneArg((PyObject*)&PyBytes_Type, obj))
+#else
+#define __Pyx_PyObject_Bytes(obj) \
+    (likely(PyBytes_CheckExact(obj)) ? \
+        __Pyx_NewRef(obj) : \
+        __Pyx__PyObject_Bytes(__Pyx_PyObject_CallOneArg((PyObject*)&PyBytes_Type, obj)))
+static PyObject *__Pyx__PyObject_Bytes(PyObject *obj); /* proto */
+#endif
+
+////////////////////  PyObject_Bytes /////////////////////////
+
+#if __PYX_LIMITED_VERSION_HEX < 0x03100000
+static PyObject *__Pyx__PyObject_Bytes(PyObject *obj) {
+    if (unlikely(obj == NULL) || likely(PyBytes_CheckExact(obj))) {
+        return obj;
+    }
+#if CYTHON_ASSUME_SAFE_MACROS && CYTHON_ASSUME_SAFE_SIZE
+    Py_ssize_t size = PyBytes_GET_SIZE(obj);
+    const char *str = PyBytes_AS_STRING(obj);
+#else
+    Py_ssize_t size;
+    char *str;
+    if (unlikely(PyBytes_AsStringAndSize(obj, &str, &size) < 0)) {
+        return NULL;
+    }
+#endif
+    return PyBytes_FromStringAndSize(str, size);
+}
+#endif
