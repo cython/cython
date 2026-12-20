@@ -19,6 +19,7 @@ jobs:
     # I've largely copied this from stubgen-pyx's own pipeline but removed
     # UV because it keeps trying to be clever with the Cython version.
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,6 +46,7 @@ jobs:
     # This may have limited value because most of their tests are integration
     # tests against other projects.
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -73,6 +75,7 @@ jobs:
   cython-lsp:
     # Very new - certainly don't worry too much if this is failing
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
