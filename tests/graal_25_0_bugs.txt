@@ -20,3 +20,4 @@ pyint
 exectest
 fused_def
 iterdict
+package_class_module
