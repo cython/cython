@@ -375,7 +375,7 @@ class UtilityCodeBase(AbstractUtilityCode):
                     type = 'impl'
                 utility = utilities[name]
             else:
-                tag_value = m.group('tag')
+                tag_value: str = m.group('tag')
                 if ':' not in tag_value:
                     raise RuntimeError(f"Found invalid tag '{tag_value}' in utility section {name}.{type}")
 
@@ -862,7 +862,7 @@ def _inject_string_constant(output, matchobj):
 def _inject_empty_collection_constant(output, matchobj):
     """Replace 'EMPTY(bytes|tuple|...)' by a constant Python identifier cname.
     """
-    type_name = matchobj.group(1)
+    type_name: str = matchobj.group(1)
     return "%s->%s" % (
         Naming.modulestateglobal_cname,
         getattr(Naming, f'empty_{type_name}'))
