@@ -3608,7 +3608,12 @@ class DefNode(FuncDefNode):
         if entry.is_special and name in ('__getitem__', '__setitem__', '__delitem__'):
             # We choose the more generic mapping protocol by default, but prefer the sequence
             # protocol here if the lookup key argument has a C integer type.
-            if len(self.args) in (2, 3) and self.args[1].type.is_int:
+
+            if (len(self.args) in (2, 3) and self.args[1].type.is_int and
+                    ((env.is_c_class_scope and env.parent_type.has_sequence_flag) or
+                        # auto-generation of sq_item is really only safe for Py_ssize_t.
+                        # Otherwise truncation is possible in both directions.
+                        self.args[1].type == PyrexTypes.c_py_ssize_t_type)):
                 if PyrexTypes.c_py_ssize_t_type.rank > self.args[1].type.rank:
                     warning(self.args[1].pos,
                         f"Smaller index type '{self.args[1].type}' than 'Py_ssize_t' may get truncated in sequence protocol")
