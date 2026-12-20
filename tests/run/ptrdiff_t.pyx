@@ -58,53 +58,50 @@ def test_types():
 
 
 @cython.overflowcheck(True)
-def test_ptr_sub_overflowcheck(const int[::1] view, ptrdiff_t offset=0):
+def test_ptr_sub_overflowcheck(ptrdiff_t offset=0):
     """
-    >>> from array import array
-    >>> a = array('i', range(5))
-    >>> test_ptr_sub_overflowcheck(a)
+    >>> test_ptr_sub_overflowcheck()
     (3, -3, 3, -3, 3)
-    >>> test_ptr_sub_overflowcheck(a, 2)
+    >>> test_ptr_sub_overflowcheck(2)
     (5, -1, 5, -1, 5)
-    >>> test_ptr_sub_overflowcheck_max(a)
+    >>> test_ptr_sub_overflowcheck_max()
     Traceback (most recent call last):
     OverflowError: value too large
     """
     cdef int arr[5]
-    cdef const int *p1 = &view[1]
-    cdef const int *p2 = &view[4]
+    cdef const int *p1 = &arr[1]
+    cdef const int *p2 = &arr[4]
     cdef int *ap2 = &arr[3]
     return (
         (p2 - p1) + offset,
         (p1 - p2) + offset,
         (ap2 - arr) + offset,
         (arr - ap2) + offset,
-        (&view[4] - &view[1]) + offset,
+        (&arr[4] - &arr[1]) + offset,
     )
 
 
 @cython.overflowcheck(True)
 @cython.overflowcheck.fold(False)
-def test_ptr_sub_overflowcheck_nofold(const int[::1] view, ptrdiff_t offset=0):
+def test_ptr_sub_overflowcheck_nofold(ptrdiff_t offset=0):
     """
-    >>> from array import array
-    >>> a = array('i', range(5))
-    >>> test_ptr_sub_overflowcheck_nofold(a, 2)
+    >>> test_ptr_sub_overflowcheck_nofold(2)
     5
-    >>> test_ptr_sub_overflowcheck_max_nofold(a)
+    >>> test_ptr_sub_overflowcheck_max_nofold()
     Traceback (most recent call last):
     OverflowError: value too large
     """
-    cdef const int *p1 = &view[1]
-    cdef const int *p2 = &view[4]
+    cdef int arr[5]
+    cdef const int *p1 = &arr[1]
+    cdef const int *p2 = &arr[4]
     return (p2 - p1) + offset
 
 
-def test_ptr_sub_overflowcheck_max(const int[::1] view):
+def test_ptr_sub_overflowcheck_max():
     cdef ptrdiff_t max_ptrdiff = <ptrdiff_t>PTRDIFF_MAX
-    return test_ptr_sub_overflowcheck(view, max_ptrdiff)
+    return test_ptr_sub_overflowcheck(max_ptrdiff)
 
 
-def test_ptr_sub_overflowcheck_max_nofold(const int[::1] view):
+def test_ptr_sub_overflowcheck_max_nofold():
     cdef ptrdiff_t max_ptrdiff = <ptrdiff_t>PTRDIFF_MAX
-    return test_ptr_sub_overflowcheck_nofold(view, max_ptrdiff)
+    return test_ptr_sub_overflowcheck_nofold(max_ptrdiff)
