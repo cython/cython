@@ -959,13 +959,13 @@ class InterpretCompilerDirectives(CythonTransform):
     def _check_valid_cython_module(self, pos, module_name):
         if not module_name.startswith("cython."):
             return
-        submodule = module_name.split('.', 2)[1]
+        submodule: str = module_name.split('.', 2)[1]
         if submodule in self.valid_cython_submodules:
             return
 
         extra = ""
         # This is very rarely used, so don't waste space on static tuples.
-        hints = [
+        hints: list[list[str]] = [
             line.split() for line in """\
                 imp                  cimports
                 cimp                 cimports
