@@ -12090,6 +12090,20 @@ class AmpersandNode(CUnopNode):
     operator = '&'
 
     def infer_unop_type(self, env, operand_type):
+        if operand_type.is_ptr and operand_type.base_type.is_cfunction:
+            # NameNode/AttributeNode.infer_type() already decay C function
+            # designators to pointers, so '&' must not add another indirection.
+            operand = self.operand
+            if operand.is_name and operand.entry and operand.entry.type.is_cfunction:
+                return operand_type
+            if operand.is_attribute:
+                module_scope = operand.obj.analyse_as_module(env)
+                if module_scope:
+                    entry = module_scope.lookup_here(operand.attribute)
+                    if (entry and not entry.known_standard_library_import
+                            and (entry.is_cglobal or entry.is_cfunction)
+                            and entry.type and entry.type.is_cfunction):
+                        return operand_type
         return PyrexTypes.c_ptr_type(operand_type)
 
     def analyse_types(self, env):
