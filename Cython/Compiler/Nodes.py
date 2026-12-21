@@ -10897,6 +10897,17 @@ class ParallelRangeNode(ParallelStatNode):
         # ensuring that the args get visited when the iterator would be.
         self.iterator = self.DummyIteratorNode(pos, args=self.args)
 
+    def _unpack_args(self):
+        if not self.args:
+            return None, None, None
+        if len(self.args) == 1:
+            return None, self.args[0], None
+        elif len(self.args) == 2:
+            return self.args[0], self.args[1], None
+        elif len(self.args) == 3:
+            return self.args[0], self.args[1], self.args[2]
+        return None, None, None
+
     def analyse_declarations(self, env):
         super().analyse_declarations(env)
         self.target.analyse_target_declaration(env)
@@ -10907,12 +10918,7 @@ class ParallelRangeNode(ParallelStatNode):
             error(self.pos, "Invalid number of positional arguments to prange")
             return
 
-        if len(self.args) == 1:
-            self.stop, = self.args
-        elif len(self.args) == 2:
-            self.start, self.stop = self.args
-        else:
-            self.start, self.stop, self.step = self.args
+        self.start, self.stop, self.step = self._unpack_args()
 
         if self.schedule not in (None, 'static', 'dynamic', 'guided', 'runtime'):
             error(self.pos, "Invalid schedule argument to prange: %s" % (self.schedule,))
@@ -10942,10 +10948,19 @@ class ParallelRangeNode(ParallelStatNode):
 
         # Setup start, stop and step, allocating temps if needed
         self.names = 'start', 'stop', 'step'
-        start_stop_step = self.start, self.stop, self.step
+        nargs = len(self.args) if self.args else 0
+        if nargs == 1:
+            arg_indices = (None, 0, None)
+        elif nargs == 2:
+            arg_indices = (0, 1, None)
+        elif nargs == 3:
+            arg_indices = (0, 1, 2)
+        else:
+            arg_indices = ()
 
-        for node, name in zip(start_stop_step, self.names):
-            if node is not None:
+        for idx, name in zip(arg_indices, self.names):
+            if idx is not None:
+                node = self.args[idx]
                 node.analyse_types(env)
                 if not node.type.is_numeric:
                     error(node.pos, "%s argument must be numeric" % name)
@@ -10953,6 +10968,7 @@ class ParallelRangeNode(ParallelStatNode):
 
                 if not node.is_literal:
                     node = node.coerce_to_temp(env)
+                    self.args[idx] = node
                     setattr(self, name, node)
 
                 # As we range from 0 to nsteps, computing the index along the
@@ -11004,6 +11020,9 @@ class ParallelRangeNode(ParallelStatNode):
         return node
 
     def nogil_check(self, env):
+        # Transforms after analyse_declarations update child_attrs ('args'),
+        # so refresh start/stop/step from it before checking or generating code.
+        self.start, self.stop, self.step = self._unpack_args()
         names = 'start', 'stop', 'step', 'target', 'use_threads_if'
         nodes = self.start, self.stop, self.step, self.target, self.threading_condition
         self._parameters_nogil_check(env, names, nodes)
@@ -11061,7 +11080,7 @@ class ParallelRangeNode(ParallelStatNode):
         }
 
         # Setup start, stop and step, allocating temps if needed
-        start_stop_step = self.start, self.stop, self.step
+        start_stop_step = self.start, self.stop, self.step = self._unpack_args()
         defaults = '0', '0', '1'
         for node, name, default in zip(start_stop_step, self.names, defaults):
             if node is None:
