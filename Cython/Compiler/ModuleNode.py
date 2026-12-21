@@ -4116,6 +4116,7 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
                     and entry.scope is env):
                 if not entry.type.create_to_py_utility_code(env):
                     error(entry.pos, "Cannot convert '%s' to Python object" % entry.type)
+                entry.used = True
                 code.putln("{")
                 code.putln("PyObject* wrapped = %s(%s);"  % (
                     entry.type.to_py_function,
