@@ -8431,6 +8431,9 @@ class AttributeNode(ExprNode):
                     # (AnalyseExpressionsTransform)
                     self.member = self.entry.cname
 
+                if self.entry.type.is_static_method:
+                    return "%s->%s" % (obj.type.vtabptr_cname, self.member)
+
                 return "((struct %s *)%s%s%s)->%s" % (
                     obj.type.vtabstruct_cname, obj_code, self.op,
                     obj.type.vtabslot_cname, self.member)

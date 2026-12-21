@@ -1916,7 +1916,7 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
 
         if type.vtabslot_cname:
             vtab_base_type = type
-            while vtab_base_type.base_type and vtab_base_type.base_type.vtabstruct_cname:
+            while vtab_base_type.base_type and vtab_base_type.base_type.vtabslot_cname:
                 vtab_base_type = vtab_base_type.base_type
             if vtab_base_type is not type:
                 struct_type_cast = "(struct %s*)" % vtab_base_type.vtabstruct_cname
