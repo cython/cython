@@ -10945,8 +10945,8 @@ class PyCFunctionNode(ExprNode, ModuleNameMixin):
                             value=arg.default)
                         for arg in default_kwargs])
                     self.defaults_kwdict = defaults_kwdict.analyse_types(env)
-            elif not self.specialized_cpdefs:
-                # Fused dispatch functions do not support (dynamic) default arguments, only the specialisations do.
+            elif not self.specialized_cpdefs and not self.is_specialization:
+                # Fused dispatch functions and specializations get their defaults from FusedCFuncDefNode.
                 if default_args:
                     defaults_tuple = DefaultsTupleNode(
                         self.pos, default_args, self.defaults_entry.type.scope)
@@ -11092,13 +11092,13 @@ class PyCFunctionNode(ExprNode, ModuleNameMixin):
         if self.defaults_tuple:
             code.putln('__Pyx_CyFunction_SetDefaultsTuple(%s, %s);' % (
                 self.result(), self.defaults_tuple.py_result()))
+        if self.defaults_kwdict:
+            code.putln('__Pyx_CyFunction_SetDefaultsKwDict(%s, %s);' % (
+                self.result(), self.defaults_kwdict.py_result()))
         if not self.specialized_cpdefs:
             # disable introspection functions for fused dispatcher function since the user never sees it
             # TODO: this is mostly disabled because the attributes end up pointing to ones belonging
             #  to the specializations - ideally this would be fixed instead
-            if self.defaults_kwdict:
-                code.putln('__Pyx_CyFunction_SetDefaultsKwDict(%s, %s);' % (
-                    self.result(), self.defaults_kwdict.py_result()))
             if def_node.defaults_getter:
                 code.putln('__Pyx_CyFunction_SetDefaultsGetter(%s, %s);' % (
                     self.result(), def_node.defaults_getter.entry.pyfunc_cname))

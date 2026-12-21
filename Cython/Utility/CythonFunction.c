@@ -1742,6 +1742,9 @@ __pyx_FusedFunction_descr_get_locked(PyObject *self, PyObject *obj)
     Py_XINCREF(cyfunc->defaults_tuple);
     meth_as_cyfunc->defaults_tuple = cyfunc->defaults_tuple;
 
+    Py_XINCREF(cyfunc->defaults_kwdict);
+    meth_as_cyfunc->defaults_kwdict = cyfunc->defaults_kwdict;
+
     Py_XINCREF(obj);
     meth_as_fused->self = obj;
     return meth;
@@ -1926,18 +1929,22 @@ __pyx_FusedFunction_call(PyObject *func, PyObject *args, PyObject *kw)
 
     if (binding_func->__signatures__) {
         PyObject *tup;
+        PyObject *defaults = cyfunc->defaults_tuple ? cyfunc->defaults_tuple : Py_None;
+        PyObject *kwdefaults = cyfunc->defaults_kwdict ? cyfunc->defaults_kwdict : Py_None;
         if (is_staticmethod && cyfunc->flags & __Pyx_CYFUNCTION_CCLASS) {
             // FIXME: this seems wrong, but we must currently pass the signatures dict as 'self' argument
-            tup = PyTuple_Pack(3, args,
+            tup = PyTuple_Pack(4, args,
                                kw == NULL ? Py_None : kw,
-                               cyfunc->defaults_tuple);
+                               defaults,
+                               kwdefaults);
             if (unlikely(!tup)) goto bad;
             new_func = __Pyx_CyFunction_CallMethod(
                 func, binding_func->__signatures__, tup, NULL);
         } else {
-            tup = PyTuple_Pack(4, binding_func->__signatures__, args,
+            tup = PyTuple_Pack(5, binding_func->__signatures__, args,
                                kw == NULL ? Py_None : kw,
-                               cyfunc->defaults_tuple);
+                               defaults,
+                               kwdefaults);
             if (unlikely(!tup)) goto bad;
             new_func = __pyx_FusedFunction_callfunction(func, tup, NULL);
         }
