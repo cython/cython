@@ -1,0 +1,240 @@
+# AGENTS.md
+
+Cython is a translator that reads Python source code or Cython source code and generates C or C++
+code for extension modules for the Python runtime.
+
+Homepage: https://github.com/cython/cython/
+Documentation: https://cython.readthedocs.io/en/latest/
+Issue tracker: https://github.com/cython/cython/issues
+Pull requests: https://github.com/cython/cython/pulls
+General contributor guidelines: https://github.com/cython/cython/blob/master/docs/CONTRIBUTING.rst
+
+## Setup
+
+- Cython has no required external dependencies to run as a Python package.
+- Compiling the generated C/C++ code and running the test suite require a **C compiler**.
+- Minimum supported Python version: `<TBD, e.g. 3.x>`. Do not use syntax or standard library features
+  newer than this.
+- To allow running the complete test suite, install the packages listed in `test-requirements.txt`:
+
+```bash
+python3 -m pip install -r test-requirements.txt
+```
+
+## Repository layout
+
+- Cython sources (compiler, utilities, and `Shadow.py`) live under `Cython/`.
+- Utility C code is stored in `Cython/Utility/`. Edit it there, not in generated output.
+- Tests live in subdirectories of `tests/`.
+- Generated C/C++ files are produced by the build or test run. Do not edit them by hand. Change the
+  Cython source that generates them and regenerate.
+
+## Building
+
+- Build Cython from source in place with `python3 setup.py build_ext -i` or `make local`.
+- Rebuild after changing any (compiled) `.py`, `.pyx`, `.pxd` or utility file, or the tests may run against stale code.
+
+## Tests
+
+### Running tests
+
+The tests use the Python `unittest` framework. Run the full suite with verbose output and keep the
+generated C/C++ files for inspection:
+
+```bash
+# Full suite, verbose, generated C/C++ kept in the TEST_TMP output directory
+python3 runtests.py -vv --debug
+```
+
+`--debug` leaves the generated C/C++ files in the `TEST_TMP` directory for inspection.
+The `TEST_TMP` directory uses the same directory layout as the `tests` source directory.
+
+To run a subset, use a selector argument. For example, to run only tests tagged `listcomp`:
+
+```bash
+# Only tests tagged listcomp
+python3 runtests.py  -vv --debug  tag:listcomp
+```
+
+To select tests by name, pass a regular expression selector, e.g. to run only tests
+named something like "*type_inference*":
+
+```bash
+# Only tests named something like "*type_inference*"
+python3 runtests.py  -vv --debug  type_inference
+```
+
+Run `python3 runtests.py --help` to see all options for selecting or disabling test modules and test types,
+and for changing execution and output.
+
+### Test types
+
+The type of a test is given by its subdirectory name and, usually, a comment tag at the top of the file,
+such as `# mode: run`.
+
+| Type | Subdirectory and mode | What happens | Pass condition |
+|---|---|---|---|
+| `run` | `# mode: run` | The module is compiled to an extension module and imported. | The Python `unittest` tests inside the module execute and pass. |
+| `compile` | `# mode: compile` | The module is compiled to an extension module. | Compilation succeeds. The module is not imported or executed. |
+| `error` | `# mode: error` | The module is expected to fail compilation. | Compilation fails with the lines listed in the `_ERRORS` string near the end of the file. |
+
+Additional subdirectories exist for subsets of tests, such as memoryview or build system tests.
+They use the `# mode:` tag to determine their mode of execution.
+
+### Example `error` test
+
+```python
+# mode: error
+# tag: listcomp
+
+cdef int x = "not an int"
+
+_ERRORS = """
+1:10: Cannot assign type 'str' to 'int'
+"""
+```
+
+### Tags
+
+- Tag comments such as `# tag: listcomp` add category information and can be used to select sets of tests
+  with `tag:<name>`.
+- Valid tags are defined in `<TBD: location of tag definitions>`. Check there before inventing a new tag.
+- Some tags name dependencies, such as `numpy` or `cpp17`. A test with these tags is excluded automatically
+  if the dependency is missing. For example, `# tag: numpy, cpp17` requires the `numpy` package and a C
+  compiler with C++17 support, and the test is skipped if either is unavailable.
+
+### Ticket references
+
+- Test modules can refer to a related ticket in the issue tracker with the prefix `gh` followed by the
+  ticket number, for example `gh1234` for https://github.com/cython/cython/issues/1234.
+
+### Efficiency
+
+- Compiling test modules is costly. Keep multiple related tests in a single module so it is compiled
+  once and all of its tests run together.
+
+### Source tree tests
+
+The tests directory contains test files with the `.srctree` file extension.
+They are single-file concatenations of multiple source files, often in different directories,
+that the test runner writes into a test specific directory before it executes the test.
+
+The file starts with a series of shell commands (one per line) that prepare and execute the test.
+The special upper-case commands `PYTHON`, `CYTHON` and `CYTHONIZE` are replaced by the commands
+`python`, `cython` and `cythonize` that belong to the current test runner execution.
+
+Each file used by the test is then started by a comment line giving the file path and name,
+e.g. `######## packagename/module.pyx ########`, followed by the plain file content.
+
+Example `.srctree` file:
+
+```
+# mode: run
+# tag: arithmetic,shared_utility
+
+"""
+CYTHON generate-shared -a annotated_shared_module.c
+
+PYTHON -c "assert '__Pyx_setup_reduce' in open('annotated_shared_module.c').read()"
+
+PYTHON setup.py build_ext -i
+PYTHON test.py
+"""
+
+######## setup.py ########
+from Cython.Build import cythonize
+from setuptools import setup, Extension
+
+setup(
+    ext_modules = cythonize("**/*.pyx"),
+)
+
+
+######## test.py ########
+# Script to execute the test
+
+from packagename import module
+assert module.test_add(1, 1) == 2
+
+
+######## packagename/module.pyx ########
+
+def test_add(a, b):
+    return a + b
+
+```
+
+## Code style
+
+- Follow PEP-8, with the project-specific exceptions below. Where this file and PEP-8 disagree, this file wins.
+- The maximum line length should be around 120 characters, with a hard limit of 150 characters.
+  This overrides the 79-character PEP-8 recommendation.
+- Line length applies to Python and Cython sources (`.py`, `.pyx`, `.pxd`, `.pxi`).
+  Generated C/C++ output is not subject to this rule.
+- Linter or formatter: none enforced.
+
+### Legacy code
+
+- Cython has a legacy code base that did not always follow PEP-8.
+- New code, and existing code that is modified for a change, should follow modern Python conventions
+  such as PEP-8 and f-strings.
+- Do not reformat unrelated legacy code in the same change.
+
+### String formatting
+
+- Cython uses `%`-string formatting in most places for historic reasons.
+- Prefer f-strings in new and modified code where they improve readability.
+- Keep `%`-formatting when the string contains C block markers `{` or `}`, because escaping them in an
+  f-string hurts readability.
+
+```python
+# Prefer an f-string for simple values
+msg = f"Compiling module {name} from {path}"
+
+# Keep %-formatting when the template contains C braces
+c_code = "static void init_%s(void) { return; }" % name
+```
+
+## Definition of done
+
+Before a change is ready, check that it:
+
+- includes a test for the new behaviour or the fixed bug, in an existing or new test module,
+- passes the relevant test modules, and the full suite if the change touches core compiler behaviour,
+- follows the code style rules above,
+- includes a changelog entry in `CHANGES.rst` if the change is visible to users.
+
+Example changelog entry (crediting the contributor name "Alvin Contributor"):
+
+```
+* Some previously unsupported unpacking cases in assignments were implemented.
+  Patch by Alvin Contributor.  (Github issue :issue:`1234`)
+```
+
+## Commits and branches
+
+Commit messages should
+- describe the change in present tense.
+- end with a ticket reference (if applicable), e.g. `Closes https://github.com/cython/cython/issues/1234`
+- use full Github URL paths for ticket and pull references instead of plain ticket numbers
+
+For non-trivial changes, the change description should be preceded by a problem description
+that separately describes the previous status and explains why it was problematic or insufficient.
+
+- Commit message convention: `<TBD: e.g. short imperative summary line, body explains why>`.
+- If a ticket number exists, branch naming should include it: `gh<number>-description`.
+  Otherwise, a descriptive text name is sufficient.
+
+## Relevant information for pull requests
+
+- Clearly and briefly explain the problem that the PR aims to solve.
+- When sending a PR, do not open an issue ticket in addition to the PR,
+  unless the following PR discussion explicitly asks you to.
+- If the proposed change may affect the performance of the generated code, provide timing information for
+  relevant Cython source code. Provide instruction counts in addition to timings, if possible.
+
+## Behaviour towards maintainers and other users
+
+- Do not ping maintainers by name.
+- Do not request reviews by name.
+- Do not assign issues to anyone.
