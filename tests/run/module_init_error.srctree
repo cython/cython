@@ -40,6 +40,20 @@ def try_import():
     else:
         raise RuntimeError("expected ValueError from __set_name__")
 
+    try:
+        import fail_in_raise_after_cclass
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("expected RuntimeError from fail_in_raise_after_cclass")
+
+    try:
+        import fail_in_const_if_after_cclass
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("expected RuntimeError from fail_in_const_if_after_cclass")
+
 ######## fail_in_init.pyx ########
 
 def fail():
@@ -84,3 +98,18 @@ class SetName:
 
 cdef class Klass:
     attr = SetName()
+
+######## fail_in_raise_after_cclass.pyx ########
+
+cdef class C:
+    cdef int a
+
+raise RuntimeError()
+
+######## fail_in_const_if_after_cclass.pyx ########
+
+cdef class C:
+    cdef int a
+
+if 1 + 1 == 2:
+    raise RuntimeError()
