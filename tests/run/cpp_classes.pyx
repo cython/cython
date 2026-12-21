@@ -295,3 +295,57 @@ cdef class TestMisleadingName:
     cdef SomeClass a
     def get_some_value(self):
         return self.a.some_value
+
+
+from libcpp cimport bool as cpp_bool
+from libcpp.algorithm cimport sort as cpp_sort
+
+cdef extern from *:
+    """
+    class DefaultConstructible {
+      public:
+        int value;
+        DefaultConstructible() : value(42) {}
+    };
+    class OuterWithoutCtor {
+      public:
+        class Inner {
+          public:
+            int value;
+            Inner() : value(7) {}
+        };
+    };
+    """
+    cdef cppclass DefaultConstructible:
+        int value
+
+    cdef cppclass OuterWithoutCtor:
+        cppclass Inner:
+            int value
+
+cdef extern from "<functional>" namespace "std" nogil:
+    cdef cppclass greater[T=*]:
+        cpp_bool operator()(const T& lhs, const T& rhs) except +
+
+
+def test_implicit_default_constructor():
+    """
+    >>> test_implicit_default_constructor()
+    (42, 42, 7)
+    """
+    DefaultConstructible()
+    cdef DefaultConstructible obj = DefaultConstructible()
+    cdef DefaultConstructible nogil_obj
+    with nogil:
+        nogil_obj = DefaultConstructible()
+    cdef OuterWithoutCtor.Inner inner = OuterWithoutCtor.Inner()
+    return obj.value, nogil_obj.value, inner.value
+
+
+def test_implicit_default_constructor_template(vector[int] values):
+    """
+    >>> test_implicit_default_constructor_template([5, 7, 4, 2, 8, 6, 1, 9, 0, 3])
+    [9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
+    """
+    cpp_sort(values.begin(), values.end(), greater[int]())
+    return values
