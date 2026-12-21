@@ -339,10 +339,10 @@ class MemoryViewSliceBufferEntry(Buffer.BufferEntry):
                     code.globalstate.use_utility_code(slice_memviewslice_utility)
                     # Out-of-range bounds are clamped, so only a zero step can fail. Using the error label
                     # when it's not needed is costly: each thread of a parallel section then takes the GIL.
-                    # Only trust small int constants: casts, floats and large values can become 0 in C.
+                    # Only trust int constants: for a cast, the constant is a string of C code, which can be 0.
                     step = index.step
                     cannot_fail = step.is_none or (
-                        isinstance(step.constant_result, int) and 0 < abs(step.constant_result) < 2**31)
+                        isinstance(step.constant_result, int) and step.constant_result != 0)
                     d['error_goto'] = None if cannot_fail else code.error_goto(index.pos)
 
                 new_ndim += 1
