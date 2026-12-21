@@ -39,6 +39,20 @@ class TestInline(CythonTest):
         b = 2
         self.assertEqual(inline("return a+b", **self._call_kwds), 3)
 
+    def test_fstring_locals(self):
+        v_f, v_F, v_fr, v_Fr, v_fR, v_FR, v_rf, v_rF, v_Rf, v_RF, v_fr3, v_F3 = range(12)
+        self.assertEqual(
+            inline(
+                "return ("
+                "f'{v_f}', F'{v_F}', fr'{v_fr}', Fr'{v_Fr}', fR'{v_fR}', "
+                "FR'{v_FR}', rf'{v_rf}', rF'{v_rF}', Rf'{v_Rf}', RF'{v_RF}', "
+                "fr'''{v_fr3}''', F'''{v_F3}'''"
+                ")",
+                **self._call_kwds,
+            ),
+            tuple(str(i) for i in range(12)),
+        )
+
     def test_globals(self):
         self.assertEqual(inline("return global_value + 1", **self._call_kwds), global_value + 1)
 

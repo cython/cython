@@ -267,7 +267,7 @@ class DistutilsInfo:
 _FIND_TOKEN = cython.declare(object, re.compile(r"""
     (?P<comment> [#] ) |
     (?P<brace> [{}] ) |
-    (?P<fstring> f )? (?P<quote> '+ | "+ )
+    (?: \b (?P<fstring> [fF][rR]? | [rR][fF] ) )? (?P<quote> '+ | "+ )
 """, re.VERBOSE).search)
 
 _FIND_STRING_TOKEN = cython.declare(object, re.compile(r"""
