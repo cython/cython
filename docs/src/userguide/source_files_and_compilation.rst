@@ -888,6 +888,16 @@ Cython code.  Here is the list of currently supported directives:
     cause Cython 3.0 to have the same semantics as Cython 0.x. This directive was solely added
     to help migrate legacy code written before Cython 3. It will be removed in a future release.
 
+``enable_future_pep_758_exception_syntax`` (True / False), *default=False*
+    When enabled, unparenthesized exception types in ``except`` clauses are read as in
+    Python 3.14 (:pep:`758`) at any language level, so ``except A, B:`` catches ``A`` or ``B``,
+    like ``except (A, B):``.  Without it, ``except A, B:`` keeps its Python 2 meaning of
+    ``except A as B:`` (with a warning at ``language_level=3``) and ``except A, B, C:`` is a
+    syntax error.  Some forms are accepted either way: unparenthesized exception types in
+    ``except*`` clauses and, with ``language_level=3``, ones followed by a trailing comma
+    (``except A, B,:``).  This directive only applies to a whole module and is meant to
+    help with the transition, e.g. for code that a formatter rewrites into this syntax.
+
 .. _configurable_optimisations:
 
 Configurable optimisations
