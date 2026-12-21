@@ -50,7 +50,7 @@ cdef class array:
     cdef get_memview(self)
 
 @cname("__pyx_array_new")
-cdef array array_cwrapper(tuple shape, Py_ssize_t itemsize, char *format, const char *c_mode, char *buf)
+cdef array array_cwrapper(tuple shape, Py_ssize_t itemsize, const char *format, const char *c_mode, char *buf)
 
 cdef object generic
 cdef object strided
