@@ -168,6 +168,15 @@ def test_add(a, b):
 
 Do not use `.srctree` tests for test cases that do not require separate files.
 
+## Documentation
+
+- The documentation targets human readers who need to understand the Cython language and how
+  Cython reads and interprets their code.
+- The target audience should be expected to have an understanding of the Python language
+  which Cython aims to follow.  Divergence from and extensions to the Python language
+  and its semantics needs to be documented.
+- Non-trivial updates to the documentation should always be guided and validated by a human reader.
+
 ## Code style
 
 - Follow PEP-8, with the project-specific exceptions below. Where this file and PEP-8 disagree, this file wins.
@@ -198,6 +207,20 @@ msg = f"Compiling module {name} from {path}"
 # Keep %-formatting when the template contains C braces
 c_code = "static void init_%s(void) { return; }" % name
 ```
+
+### Type annotations
+
+- Cython's code base intentionally uses type annotations sparsely.
+- Avoid type annotations where they do not provide a considerable benefit for readability or context help in IDEs.
+- Add type annotations to selected arguments of newly added function signatures if they considerably
+  improve the readability of the code and/or help humans get better context help in their IDEs.
+- Add type annotations in signatures or inside of functions in Cython modules that get compiled during the build
+  (see the `compiled_modules` list in `setup.py`) if the type annotations visibly improve the execution speed
+  or reduce the compiled binary module size.
+  If a relevant improvement was achieved, mention the difference near the end of the PR description.
+  For larger changes in size or speed, propose a separate PR if possible.
+- Avoid long type annotations and complex typing constructs.
+- Avoid type annotations that needlessly constrain the type of input.
 
 ## Definition of done
 
@@ -247,6 +270,12 @@ that separately describes the previous status and explains why it was problemati
 
 When changes are made to a PR, by humans or agents, update the PR description accordingly.
 Update any performance numbers that were provided as well as the changelog paragraph.
+
+## Relevance of pull requests
+
+- Pull requests should make changes that help users solve real-world problems in actual code.
+- Do not provide non-trivial changes that merely resolve theoretical issues or fix semantic divergences
+  from Python code that are unlikely to matter in real-world code.
 
 ## Behaviour towards maintainers and other users
 
