@@ -1,5 +1,13 @@
 import cython
 
+def test_no_argument():
+    """
+    >>> test_no_argument()  #doctest: +ELLIPSIS
+    Traceback (most recent call last):
+    ...
+    TypeError: reversed expected 1 argument, got 0
+    """
+    reversed()
 
 def test_empty():
     """
