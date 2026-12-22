@@ -696,6 +696,12 @@ def normalise_float_repr(float_str):
         num_int_digits = len(str_value)
     exp += num_int_digits
 
+    stripped_value = str_value.lstrip('0')
+    if not stripped_value:
+        return '.0'
+    exp -= len(str_value) - len(stripped_value)
+    str_value = stripped_value
+
     result = (
         str_value[:exp]
         + '0' * (exp - len(str_value))
