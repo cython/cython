@@ -751,7 +751,7 @@ def find_return_type_of_builtin_method(pos, env, builtin_type, method_name, args
             return return_type, False
     return PyrexTypes.py_object_type, True
 
-def _infer_type_from_arg(arg_t):
+def _infer_iterator_item_type(arg_t):
     if arg_t.supports_container_type:
         return arg_t.infer_iterator_type()
     elif arg_t.is_pystr_type:
@@ -764,7 +764,7 @@ def _infer_type_from_arg(arg_t):
 def find_return_type_of_builtin_function(pos, env, argument_types, function_name) -> PyrexTypes.PyrexType:
     if function_name == 'zip':
         zipped_element_types = [
-            _infer_type_from_arg(arg_t)
+            _infer_iterator_item_type(arg_t)
             for arg_t in argument_types
         ]
         item_type = tuple_type.specialize_here(pos, env, zipped_element_types)
@@ -772,7 +772,7 @@ def find_return_type_of_builtin_function(pos, env, argument_types, function_name
         return zip_type.specialize_here(pos, env, [item_type])
     if function_name == 'reversed':
         arg_t = argument_types[0]
-        item_type = _infer_type_from_arg(arg_t)
+        item_type = _infer_iterator_item_type(arg_t)
         reversed_type = builtin_types[function_name]
         return reversed_type.specialize_here(pos, env, [item_type])
     return PyrexTypes.py_object_type

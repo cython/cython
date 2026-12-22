@@ -134,4 +134,31 @@ def test_overriden_reversed():
     reversed = _reversed
     assert reversed(l) == "Custom reversed", reversed(l)
 
+def test_zip():
+    """
+    >>> test_zip()
+    (('aa', 'bb'), 'tuple[str object,str object] object')
+    (('a', 'b'), 'tuple[str object,str object] object')
+    """
+    l1: list[str] = ['a', 'aa']
+    l2: list[str] = ['b', 'bb']
+    for l in zip(reversed(l1), reversed(l2)):
+        print(l, cython.typeof(l))
 
+def test_dict():
+    """
+    >>> test_dict()
+    ('int', 'int')
+    ('int', 'int')
+    int
+    int
+    int
+    int
+    """
+    d: dict[cython.int, cython.int] = {1: 2, 3: 4}
+    for k, v in reversed(d.items()):
+        print(cython.typeof(k), cython.typeof(v))
+    for key in reversed(d.keys()):
+        print(cython.typeof(key))
+    for val in reversed(d.values()):
+        print(cython.typeof(key))
