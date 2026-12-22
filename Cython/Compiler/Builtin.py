@@ -249,7 +249,7 @@ builtin_function_table = [
     #('compile',   "",     "",      ""), # PyObject* Py_CompileString(    char *str, char *filename, int start)
     BuiltinFunction('delattr',    "OO",   "r",     "__Pyx_PyObject_DelAttr",
                     utility_code=UtilityCode.load("PyObjectDelAttr", "ObjectHandling.c")),
-    BuiltinFunction('dir',        "O",    "O",     "PyObject_Dir"),
+    BuiltinFunction('dir',        "O",    "O",     "PyObject_Dir", builtin_return_type='list'),
     BuiltinFunction('divmod',     "OO",   "O",     "PyNumber_Divmod",
                     specialiser=_generate_divmod_function),
     #('enumerate', "",     "",      ""),
