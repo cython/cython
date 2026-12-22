@@ -450,12 +450,17 @@ class PostParse(ScopeTrackingTransform):
             warning(node.pos, f"'{node.name}' relates to the old Python 2 buffer protocol "
                     "and is no longer used.", 2)
             return None  # drop the node - the arguments are invalid for a def node
-        if node.type_params and node.args:
+        if node.type_params:
             in_type_param, self.in_type_param = self.in_type_param, "the definition of a generic"
             # Visit these individually just to find out if anything disallowed is used
             # (accepting that it gets visited twice).
             for a in node.args:
                 self.visitchildren(a, attrs=None, exclude=['default'])
+            for a in (node.star_arg, node.starstar_arg):
+                if a is not None and a.annotation is not None:
+                    self.visit(a.annotation)
+            if node.return_type_annotation is not None:
+                self.visit(node.return_type_annotation)
             self.in_type_param = in_type_param
         return self.visit_FuncDefNode(node)
 
