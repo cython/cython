@@ -1118,7 +1118,7 @@ class MemoryViewSliceType(PyrexType):
         assert self._dtype_to_py_func
         assert self._dtype_from_py_func
 
-        to_py_func = "(PyObject *(*)(char *)) " + self._dtype_to_py_func
+        to_py_func = "(PyObject *(*)(const char *)) " + self._dtype_to_py_func
         from_py_func = "(int (*)(char *, PyObject *)) " + self._dtype_from_py_func
 
         tup = (result_code, source_code, self.ndim, to_py_func, from_py_func, self.dtype.is_pyobject)
@@ -1884,6 +1884,7 @@ class BuiltinObjectType(PyObjectType):
         'dict_keys': ['supports_container_type'],
         'dict_values': ['supports_container_type'],
         'dict_items': ['supports_container_type'],
+        'zip': ['supports_container_type'],
     }
     _builtin_type_flag_mapping.update(
         # Extended to set '.is_exception_type' for all builtin exception types.
