@@ -34,7 +34,7 @@ cdef class array:
     cdef:
         char *data
         Py_ssize_t len
-        char *format
+        const char *format
         int ndim
         Py_ssize_t *_shape
         Py_ssize_t *_strides
