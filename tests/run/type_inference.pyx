@@ -702,6 +702,19 @@ def loop_over_sequence_literal_non_optional_float(
         pass
     assert typeof(list_item) == 'double', typeof(list_item)
 
+    for set_item in {a, b, c}:
+        pass
+    assert typeof(set_item) == 'double', typeof(set_item)
+
+
+def loop_over_set_literal_c_int(int a, int b):
+    """
+    >>> loop_over_set_literal_c_int(1, 2)
+    """
+    for set_item in {a, b}:
+        pass
+    assert typeof(set_item) == 'int', typeof(set_item)
+
 
 def loop_over_sequence_literal_optional_mixed(
         a: float | None,
@@ -709,11 +722,30 @@ def loop_over_sequence_literal_optional_mixed(
 ):
     """
     >>> loop_over_sequence_literal_optional_mixed(None, 2.0)
+    [None, 2.0]
     >>> loop_over_sequence_literal_optional_mixed(1.5, 2.0)
+    [1.5, 2.0]
     """
+    items = []
     for tuple_item in (a, b):
-        pass
+        items.append(tuple_item)
     assert typeof(tuple_item) == 'float object', typeof(tuple_item)
+
+    for reversed_item in (b, a):
+        pass
+    assert typeof(reversed_item) == 'float object', typeof(reversed_item)
+    return items
+
+
+def index_sequence_literal_optional_float(a: float | None, b: float, int i):
+    """
+    >>> index_sequence_literal_optional_float(None, 2.0, 0)
+    >>> index_sequence_literal_optional_float(None, 2.0, 1)
+    2.0
+    """
+    item = (a, b)[i]
+    assert typeof(item) == 'float object', typeof(item)
+    return item
 
 
 def loop_over_int_array():

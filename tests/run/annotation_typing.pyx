@@ -556,13 +556,7 @@ def optional_sequence_item_inference(
     max_object_size: float | None = None,
 ):
     """
-    Regression test: ``T | None``-annotated arguments must not be inferred as
-    a non-nullable C type when collected into a tuple/list/set literal that
-    is then iterated over.  Previously, the loop variable in the generator
-    below was typed as ``double``, and ``__Pyx_PyFloat_AsDouble(Py_None)``
-    raised ``TypeError: must be real number, not NoneType`` at runtime.
-
-    Minimised from a real-world ``synchronous_gc`` helper.
+    The generator's loop variable must be able to hold ``None``.
 
     >>> optional_sequence_item_inference()
     0
@@ -576,6 +570,31 @@ def optional_sequence_item_inference(
     return sum(
         1 for x in (total_size, min_last_access, max_object_size) if x is not None
     )
+
+
+def optional_bool_sequence_items(a: bool | None, b: bool | None):
+    """
+    ``None`` must not be coerced to ``False``.
+
+    >>> optional_bool_sequence_items(None, True)
+    [None, True]
+    """
+    items = []
+    for item in (a, b):
+        items.append(item)
+    return items
+
+
+def optional_bool_sequence_items_with_none(a: bool | None, b: bool):
+    """
+    >>> optional_bool_sequence_items_with_none(None, True)
+    [None, True, None]
+    """
+    items = []
+    for item in (a, b, None):
+        items.append(item)
+    assert typeof(item) == 'bool object', typeof(item)
+    return items
 
 
 _WARNINGS = """

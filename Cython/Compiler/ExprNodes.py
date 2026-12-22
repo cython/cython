@@ -178,23 +178,22 @@ def infer_sequence_item_type(env, seq_node, index_node=None, seq_type=None):
     if seq_node.is_sequence_or_set_constructor:
         # If we're lucky, all items have the same type (possibly with None).
         args_without_none = [item for item in seq_node.args if not item.is_none]
-        allows_none = any(item.may_be_none() for item in seq_node.args)
-        item_types = {
-            infer_sequence_item_type(env, item) if item.is_starred else item.infer_type(env)
-            for item in args_without_none
-        }
-        if None in item_types or py_object_type in item_types:
-            # Could not infer all (starred) types to specific types.
-            return None
-        if not allows_none:
-            allows_none = any(tp.python_type_constructor_name and tp.allows_none() for tp in item_types)
-        if not allows_none:
-            item_types = [
-                # Unpack the Python types to optimise and avoid a mix of inferred C and Python.
-                item_type.equivalent_type if item_type.is_pyobject and item_type.equivalent_type else item_type
-                for item_type in item_types
-            ]
-        item_type = PyrexTypes.reduce_spanning_types(item_types)
+        allows_none = len(args_without_none) < len(seq_node.args)
+        item_types = set()
+        for item in args_without_none:
+            item_type = infer_sequence_item_type(env, item) if item.is_starred else item.infer_type(env)
+            if item_type is None or item_type is py_object_type:
+                # Could not infer all (starred) types to specific types.
+                return None
+            item_types.add(item_type)
+            # Before type analysis, may_be_none() can be true even for nodes with an inferred C type.
+            if item_type.is_pyobject and item.may_be_none():
+                allows_none = True
+        item_type = PyrexTypes.reduce_spanning_types(
+            # Unpack the Python types to optimise and avoid a mix of inferred C and Python.
+            item_type.equivalent_type if item_type.is_pyobject and item_type.equivalent_type else item_type
+            for item_type in item_types
+        )
         if item_type is py_object_type:
             # Normalise "cannot infer anything specific" to "cannot infer".
             return None
