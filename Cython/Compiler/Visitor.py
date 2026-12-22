@@ -81,7 +81,7 @@ class TreeVisitor:
                 import os.path
                 source = os.path.basename(source.get_description())
             values.append('%s:%s:%s' % (source, pos[1], pos[2]))
-        attribute_names = dir(node)
+        attribute_names: list[str] = dir(node)
         for attr in attribute_names:
             if attr in ignored:
                 continue

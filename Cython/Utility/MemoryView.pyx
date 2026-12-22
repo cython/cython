@@ -245,6 +245,13 @@ cdef class array:
     def __len__(self):
         return self._shape[0]
 
+    def __sizeof__(self):
+        size = object.__sizeof__(self)
+        size += 2 * self.ndim * sizeof(Py_ssize_t)
+        if self.data is not NULL and self.free_data:
+            size += self.len
+        return size
+
     def __getattr__(self, attr):
         return getattr(self.memview, attr)
 
@@ -282,7 +289,7 @@ cdef int _allocate_buffer(array self) except -1:
 
 
 @cname("__pyx_array_new")
-cdef array array_cwrapper(tuple shape, Py_ssize_t itemsize, char *format, const char *c_mode, char *buf):
+cdef array array_cwrapper(tuple shape, Py_ssize_t itemsize, const char *format, const char *c_mode, char *buf):
     cdef array result
     cdef str mode = "fortran" if c_mode[0] == b'f' else "c"  # this often comes from a constant C string.
 
@@ -699,7 +706,7 @@ cdef class memoryview:
 
 @cname('__pyx_memoryview_new')
 cdef memoryview_cwrapper(object o, int flags, bint dtype_is_object, const __Pyx_TypeInfo *typeinfo):
-    cdef memoryview result = memoryview(o, flags, dtype_is_object)
+    cdef memoryview result = memoryview.__new__(memoryview, o, flags, dtype_is_object)
     result.typeinfo = typeinfo
     return result
 
@@ -949,7 +956,7 @@ cdef class _memoryviewslice(memoryview):
     # We need this only to print it's class' name
     cdef object from_object
 
-    cdef object (*to_object_func)(char *)
+    cdef object (*to_object_func)(const char *)
     cdef to_dtype_func_type to_dtype_func
 
     def __dealloc__(self):
@@ -990,7 +997,7 @@ except:
 @cname('__pyx_memoryview_fromslice')
 cdef memoryview_fromslice({{memviewslice_name}} memviewslice,
                           int ndim,
-                          object (*to_object_func)(char *),
+                          object (*to_object_func)(const char *),
                           to_dtype_func_type to_dtype_func,
                           bint dtype_is_object):
 
@@ -1081,7 +1088,7 @@ cdef memoryview_copy_from_slice(memoryview memview, {{memviewslice_name}} *memvi
     """
     Create a new memoryview object from a given memoryview object and slice.
     """
-    cdef object (*to_object_func)(char *)
+    cdef object (*to_object_func)(const char *)
     cdef to_dtype_func_type to_dtype_func
 
     if isinstance(memview, _memoryviewslice):

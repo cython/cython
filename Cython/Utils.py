@@ -12,6 +12,7 @@ cython.declare(
     os=object, sys=object, re=object, io=object, glob=object, shutil=object, tempfile=object,
     update_wrapper=object, partial=object, wraps=object, cython_version=object,
     _cache_function=object, _function_caches=list, _parse_file_version=object, _match_file_encoding=object,
+    _match_non_comment_line=object
 )
 
 import os
@@ -198,14 +199,6 @@ def file_newer_than(path, time):
     return ftime > time
 
 
-def safe_makedirs(path):
-    try:
-        os.makedirs(path)
-    except OSError:
-        if not os.path.isdir(path):
-            raise
-
-
 def copy_file_to_dir_if_newer(sourcefile, destdir):
     """
     Copy file sourcefile to directory destdir (creating it if needed),
@@ -217,7 +210,7 @@ def copy_file_to_dir_if_newer(sourcefile, destdir):
         desttime = modification_time(destfile)
     except OSError:
         # New file does not exist, destdir may or may not exist
-        safe_makedirs(destdir)
+        os.makedirs(destdir, exist_ok=True)
     else:
         # New file already exists
         if not file_newer_than(sourcefile, desttime):
@@ -334,6 +327,7 @@ def decode_filename(filename):
 
 # support for source file encoding detection
 
+_match_non_comment_line = re.compile(br"\s*[^\s#]").match
 _match_file_encoding = re.compile(br"(\w*coding)[:=]\s*([-\w.]+)").search
 
 
@@ -350,13 +344,21 @@ def detect_opened_file_encoding(f, default='UTF-8'):
         if not data:
             break
 
-    m = _match_file_encoding(lines[0])
-    if m and m.group(1) != b'c_string_encoding':
-        return m.group(2).decode('iso8859-1')
-    elif len(lines) > 1:
-        m = _match_file_encoding(lines[1])
+    for line in lines[:2]:
+        m = _match_non_comment_line(line)
         if m:
-            return m.group(2).decode('iso8859-1')
+            return default
+        m = _match_file_encoding(line)
+        if not m:
+            continue
+        if m.group(1) == b'c_string_encoding':
+            from .Compiler.Errors import warning
+            warning(
+                None,
+                "c_string_encoding in the first two lines of a file is interpreted as a directive "
+                "in Cython and a source file-encoding in Python", 2)
+            continue
+        return m.group(2).decode('iso8859-1')
     return default
 
 
@@ -524,28 +526,53 @@ def print_bytes(s, header_text=None, end=b'\n', file=sys.stdout, flush=True):
         out.flush()
 
 
+@cython.cclass
 class OrderedSet:
-    def __init__(self, elements=()):
-        self._list = []
-        self._set = set()
-        self.update(elements)
+    """
+    Simple ordered set based on an ordered Python dict.
+    """
+    _keys: dict
 
-    def __iter__(self):
-        return iter(self._list)
+    def __init__(self, elements=None):
+        self._keys = dict.fromkeys(elements) if elements is not None else {}
 
-    def update(self, elements):
-        for e in elements:
-            self.add(e)
+    def __repr__(self):
+        return f"{{{', '.join(map(repr, self._keys))}}}"
 
-    def add(self, e):
-        if e not in self._set:
-            self._list.append(e)
-            self._set.add(e)
+    def add(self, key):
+        self._keys[key] = None
+
+    def update(self, keys):
+        set_keys = self._keys
+        for key in keys:
+            set_keys[key] = None
+
+    def difference_update(self, keys):
+        set_keys: dict = self._keys
+        # We expect len(keys) < len(set_keys).
+        for key in keys:
+            set_keys.pop(key, None)
+
+    def __isub__(self, keys):
+        set_keys: dict = self._keys
+        # We expect len(keys) < len(set_keys).
+        for key in keys:
+            set_keys.pop(key, None)
+
+    def __sub__(self, keys):
+        if isinstance(keys, (set, frozenset)):
+            pass
+        elif isinstance(keys, OrderedSet):
+            keys = cython.cast(OrderedSet, keys)._keys
+        else:
+            keys = frozenset(keys)
+        return OrderedSet(key for key in self._keys if key not in keys)
 
     def __bool__(self):
-        return bool(self._set)
+        return bool(self._keys)
 
-    __nonzero__ = __bool__
+    def __iter__(self):
+        return iter(self._keys)
 
 
 def set_dedup(it):

@@ -1,7 +1,8 @@
 # cython: binding=False
 
 import cython
-cython.declare(UtilityCode=object, EncodedString=object, bytes_literal=object, encoded_string=object,
+cython.declare(UtilityCode=object, EncodedString=object, BytesLiteral=object,
+               bytes_literal=object, encoded_string=object,
                Nodes=object, ExprNodes=object, PyrexTypes=object, Builtin=object,
                UtilNodes=object, Options=object, Utils=object,
                re=object, copy=object, codecs=object, itertools=object, attrgetter=object,
@@ -31,7 +32,7 @@ from . import UtilNodes
 from . import Options
 
 from .Code import UtilityCode, TempitaUtilityCode
-from .StringEncoding import EncodedString, bytes_literal, encoded_string
+from .StringEncoding import EncodedString, BytesLiteral, bytes_literal, encoded_string
 from .Errors import error, warning
 from .ParseTreeTransforms import SkipDeclarations
 from .. import Utils
@@ -328,25 +329,13 @@ class IterationTransform(Visitor.EnvTransform):
         if function.is_attribute and not reversed and not arg_count:
             base_obj = iterable.self or function.obj
             method = function.attribute
-            # in Py3, items() is equivalent to Py2's iteritems()
-            is_safe_iter = self.global_scope().context.language_level >= 3
-
-            if not is_safe_iter and method in ('keys', 'values', 'items'):
-                # try to reduce this to the corresponding .iter*() methods
-                if isinstance(base_obj, ExprNodes.CallNode):
-                    inner_function = base_obj.function
-                    if (inner_function.is_name and inner_function.name == 'dict'
-                            and inner_function.entry
-                            and inner_function.entry.is_builtin):
-                        # e.g. dict(something).items() => safe to use .iter*()
-                        is_safe_iter = True
 
             keys = values = False
-            if method == 'iterkeys' or (is_safe_iter and method == 'keys'):
+            if method in ('iterkeys', 'keys'):
                 keys = True
-            elif method == 'itervalues' or (is_safe_iter and method == 'values'):
+            elif method in ('itervalues', 'values'):
                 values = True
-            elif method == 'iteritems' or (is_safe_iter and method == 'items'):
+            elif method in ('iteritems', 'items'):
                 keys = values = True
 
             if keys or values:
@@ -1886,8 +1875,8 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
             return ExprNodes.FloatNode(node.pos, value='0.0')
         if len(pos_args) > 1:
             self._error_wrong_arg_count('float', node, pos_args, 1)
-        arg_type = getattr(pos_args[0], 'type', None)
-        if arg_type and (arg_type is PyrexTypes.c_double_type or arg_type.is_pyfloat_type):
+        arg_type = pos_args[0].infer_type(self.current_env())
+        if arg_type is PyrexTypes.c_double_type or arg_type.is_pyfloat_type:
             return pos_args[0]
         return node
 
@@ -2031,13 +2020,15 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
             list_node = arg.as_list()
 
         else:
-            # Interestingly, PySequence_List works on a lot of non-sequence
-            # things as well.
+            # Interestingly, PySequence_List works on a lot of non-sequence things as well.
+            may_be_new_list = False
+            if arg.result_in_temp():
+                arg_type = arg.infer_type(self.current_env())
+                may_be_new_list = arg_type is PyrexTypes.py_object_type or arg_type.is_pylist_type
+
             list_node = ExprNodes.PythonCapiCallNode(
                 node.pos,
-                "__Pyx_PySequence_ListKeepNew"
-                    if arg.result_in_temp() and (arg.type is PyrexTypes.py_object_type or arg.type.is_pylist_type)
-                    else "PySequence_List",
+                "__Pyx_PySequence_ListKeepNew" if may_be_new_list else "PySequence_List",
                 self.PySequence_List_func_type,
                 args=pos_args, is_temp=True)
 
@@ -2117,11 +2108,12 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
                 # leave this to Python
                 return node
 
-        cascaded_nodes = list(map(UtilNodes.ResultRefNode, args[1:]))
+        # Evaluate all arguments from left to right before comparing them.
+        cascaded_nodes = list(map(UtilNodes.ResultRefNode, args))
 
         last_result = args[0]
-        for arg_node in cascaded_nodes:
-            result_ref = UtilNodes.ResultRefNode(last_result)
+        first_result_ref = result_ref = cascaded_nodes[0]
+        for arg_node in cascaded_nodes[1:]:
             last_result = ExprNodes.CondExprNode(
                 arg_node.pos,
                 true_val = arg_node,
@@ -2133,7 +2125,10 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
                     operand2 = result_ref,
                     )
                 )
-            last_result = UtilNodes.EvalWithTempExprNode(result_ref, last_result)
+            # All intermediate comparison results must be evaluated before the following cascade.
+            if result_ref is not first_result_ref:
+                last_result = UtilNodes.EvalWithTempExprNode(result_ref, last_result)
+            result_ref = UtilNodes.ResultRefNode(last_result)
 
         for ref_node in cascaded_nodes[::-1]:
             last_result = UtilNodes.EvalWithTempExprNode(ref_node, last_result)
@@ -2605,6 +2600,28 @@ class OptimizeBuiltinCalls(Visitor.NodeRefCleanupMixin,
             py_name="unicode")
 
     _handle_simple_function_str = _handle_simple_function_unicode
+
+    PyObject_Bytes_func_type = PyrexTypes.CFuncType(
+        Builtin.bytes_type, [
+            PyrexTypes.CFuncTypeArg("obj", PyrexTypes.py_object_type, None)
+            ])
+
+    def _handle_simple_function_bytes(self, node, function, pos_args):
+        if len(pos_args) != 1:
+            if len(pos_args) == 0:
+                value = BytesLiteral()
+                value.encoding = "ascii"
+                return ExprNodes.BytesNode(node.pos, value=value)
+            return node
+        arg = pos_args[0]
+        cname = "__Pyx_PyObject_Bytes"
+        utility_code = UtilityCode.load_cached('PyObject_Bytes', 'StringTools.c')
+        return ExprNodes.PythonCapiCallNode(
+            node.pos, cname, self.PyObject_Bytes_func_type,
+            args=pos_args,
+            is_temp=node.is_temp,
+            utility_code=utility_code,
+            py_name="bytes")
 
     def visit_FormattedValueNode(self, node):
         """Simplify or avoid plain string formatting of a unicode value.
@@ -3887,15 +3904,15 @@ class OptimizeBuiltinCalls(Visitor.NodeRefCleanupMixin,
     def _handle_simple_method_unicode_endswith(self, node, function, args, is_unbound_method):
         return self._inject_tailmatch(
             node, function, args, is_unbound_method, 'str', 'endswith',
-            unicode_tailmatch_utility_code, +1)
+            "unicode_tailmatch", +1)
 
     def _handle_simple_method_unicode_startswith(self, node, function, args, is_unbound_method):
         return self._inject_tailmatch(
             node, function, args, is_unbound_method, 'str', 'startswith',
-            unicode_tailmatch_utility_code, -1)
+            "unicode_tailmatch", -1)
 
     def _inject_tailmatch(self, node, function, args: list, is_unbound_method, type_name: str,
-                          method_name: str, utility_code, direction):
+                          method_name: str, utility_code_name: str, direction):
         """Replace unicode.startswith(...) and unicode.endswith(...)
         by a direct call to the corresponding C-API function.
         """
@@ -3910,14 +3927,26 @@ class OptimizeBuiltinCalls(Visitor.NodeRefCleanupMixin,
 
         if type_name == 'str':
             func_name = "__Pyx_PyUnicode_Tailmatch"
+        elif type_name == 'bytes':
+            func_name = "__Pyx_PyBytes_Tailmatch"  # keep utility function name greppable
         else:
             func_name = f"__Pyx_Py{type_name.capitalize()}_Tailmatch"
+
+        cmp_arg_type = args[1].type
+        if cmp_arg_type.is_pytuple_type:
+            utility_code_name += '_tuple'
+            func_name += 'Tuple'
+        elif cmp_arg_type.is_builtin_type:
+            # Definitely not a tuple.
+            utility_code_name += '_single'
+            func_name += 'Single'
 
         method_call = self._substitute_method_call(
             node, function,
             func_name, self.PyString_Tailmatch_func_type,
             method_name, is_unbound_method, args,
-            utility_code = utility_code)
+            utility_code=UtilityCode.load_cached(utility_code_name, 'StringTools.c'),
+        )
         return method_call.coerce_to(Builtin.bool_type, self.current_env())
 
     PyUnicode_Find_func_type = PyrexTypes.CFuncType(
@@ -4118,7 +4147,7 @@ class OptimizeBuiltinCalls(Visitor.NodeRefCleanupMixin,
 
         if string_node.has_constant_result():
             try:
-                constant_result = string_node.constant_result.decode(encoding, error_handling)
+                constant_result = string_node.constant_result.decode(encoding or 'utf-8', error_handling)
             except (AttributeError, ValueError, UnicodeDecodeError):
                 pass
             else:
@@ -4293,23 +4322,23 @@ class OptimizeBuiltinCalls(Visitor.NodeRefCleanupMixin,
     def _handle_simple_method_bytes_endswith(self, node, function, args, is_unbound_method):
         return self._inject_tailmatch(
             node, function, args, is_unbound_method, 'bytes', 'endswith',
-            bytes_tailmatch_utility_code, +1)
+            "bytes_tailmatch", +1)
 
     def _handle_simple_method_bytes_startswith(self, node, function, args, is_unbound_method):
         return self._inject_tailmatch(
             node, function, args, is_unbound_method, 'bytes', 'startswith',
-            bytes_tailmatch_utility_code, -1)
+            "bytes_tailmatch", -1)
 
     '''   # disabled for now, enable when we consider it worth it (see StringTools.c)
     def _handle_simple_method_bytearray_endswith(self, node, function, args, is_unbound_method):
         return self._inject_tailmatch(
             node, function, args, is_unbound_method, 'bytearray', 'endswith',
-            bytes_tailmatch_utility_code, +1)
+            "bytes_tailmatch", +1)
 
     def _handle_simple_method_bytearray_startswith(self, node, function, args, is_unbound_method):
         return self._inject_tailmatch(
             node, function, args, is_unbound_method, 'bytearray', 'startswith',
-            bytes_tailmatch_utility_code, -1)
+            "bytes_tailmatch", -1)
     '''
 
     ### helpers
@@ -4376,7 +4405,11 @@ class OptimizeBuiltinCalls(Visitor.NodeRefCleanupMixin,
                 int_node = ExprNodes.IntNode.for_int(node.pos, int(default_value))
             else:
                 int_node = ExprNodes.IntNode(node.pos, value=str(default_value), type=type)
-            args.append(int_node)
+            # Replace None by default value, or append the default.
+            if len(args) == arg_index:
+                args.append(int_node)
+            else:
+                args[arg_index] = int_node
         else:
             arg = args[arg_index].coerce_to(type, self.current_env())
             if isinstance(arg, ExprNodes.CoerceFromPyTypeNode):
@@ -4459,10 +4492,6 @@ def optimise_numeric_binop(operator: str, node, ret_type, arg0, arg1):
         arg_order)
 
     return func_cname, utility_code, extra_args, num_type
-
-
-unicode_tailmatch_utility_code = UtilityCode.load_cached('unicode_tailmatch', 'StringTools.c')
-bytes_tailmatch_utility_code = UtilityCode.load_cached('bytes_tailmatch', 'StringTools.c')
 
 
 class ConstantFolding(Visitor.VisitorTransform, SkipDeclarations):
@@ -4775,6 +4804,7 @@ class ConstantFolding(Visitor.VisitorTransform, SkipDeclarations):
             if isinstance(factor.constant_result, int) and factor.constant_result <= 0:
                 del sequence_node.args[:]
                 sequence_node.mult_factor = None
+                sequence_node.constant_result = node.constant_result
             elif sequence_node.mult_factor is not None:
                 if (isinstance(factor.constant_result, int) and
                         isinstance(sequence_node.mult_factor.constant_result, int)):
@@ -4785,6 +4815,7 @@ class ConstantFolding(Visitor.VisitorTransform, SkipDeclarations):
                     return self.visit_BinopNode(node)
             else:
                 sequence_node.mult_factor = factor
+                sequence_node.constant_result = ExprNodes.not_a_constant
         return sequence_node
 
     def visit_ModNode(self, node):
@@ -5354,12 +5385,19 @@ class FinalOptimizePhase(Visitor.EnvTransform, Visitor.NodeRefCleanupMixin):
         if not ExprNodes.PyMethodCallNode.can_be_used_for_function(function):
             return node
 
-        kwnames = kwvalues = kwdict = None
+        kwnames = kwnames_tuple = kwvalues = kwdict = None
         if node.keyword_args and node.keyword_args.is_dict_literal:
-            kwnames = ExprNodes.TupleNode(
+            kwnames = [
+                (kvp.key if kvp.key.is_literal else ExprNodes.ProxyNode(kvp.key))
+                for kvp in node.keyword_args.key_value_pairs
+            ]
+            kwnames_tuple = ExprNodes.TupleNode(
                 node.pos,
-                args=[kvp.key for kvp in node.keyword_args.key_value_pairs])
-            kwnames = kwnames.analyse_types(self.current_env(), skip_children=True)
+                args=[
+                    copy.copy(arg) if arg.is_literal else ExprNodes.CloneNode(arg)
+                    for arg in kwnames
+                ])
+            kwnames_tuple = kwnames_tuple.analyse_types(self.current_env())
             kwvalues = [kvp.value for kvp in node.keyword_args.key_value_pairs]
         elif node.keyword_args:
             kwdict = node.keyword_args
@@ -5367,7 +5405,7 @@ class FinalOptimizePhase(Visitor.EnvTransform, Visitor.NodeRefCleanupMixin):
         node = self.replace(node, ExprNodes.PyMethodCallNode.from_node(
             node,
             function=function, arg_tuple=node.positional_args, kwdict=kwdict,
-            kwnames=kwnames, kwvalues=kwvalues,
+            kwnames=kwnames, kwvalues=kwvalues, kwnames_tuple=kwnames_tuple,
             type=node.type, unpack=self._check_optimize_method_calls(node)))
         return node
 

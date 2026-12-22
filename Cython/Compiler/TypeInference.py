@@ -1,3 +1,5 @@
+import cython
+
 from .Errors import error, message
 from . import ExprNodes
 from . import Nodes
@@ -6,6 +8,7 @@ from . import PyrexTypes
 from .. import Utils
 from .PyrexTypes import py_object_type, unspecified_type
 from .Visitor import CythonTransform, EnvTransform
+from ..Utils import OrderedSet
 
 from functools import reduce
 
@@ -351,6 +354,7 @@ class PyObjectTypeInferer:
             if entry.type is unspecified_type:
                 entry.type = py_object_type
 
+
 class SimpleAssignmentTypeInferer:
     """
     Very basic type inference.
@@ -385,12 +389,12 @@ class SimpleAssignmentTypeInferer:
             return
 
         # Set of assignments
-        assignments = set()
+        assignments = OrderedSet()  # Used for iteration, ordering matters.
         assmts_resolved = set()
         dependencies = {}
         assmt_to_names = {}
 
-        for name, entry in scope.entries.items():
+        for entry in scope.entries.values():
             for assmt in entry.cf_assignments:
                 names = assmt.type_dependencies()
                 assmt_to_names[assmt] = names
@@ -405,7 +409,10 @@ class SimpleAssignmentTypeInferer:
 
         def infer_name_node_type(node):
             types = [assmt.inferred_type for assmt in node.cf_state]
-            if not types:
+            if not types or not all(types):
+                # An assignment without inferable type (e.g. an invalid C operation
+                # like "double >> int") makes the variable a Python object,
+                # as for the entry type below.
                 node_type = py_object_type
             else:
                 entry = node.entry
@@ -484,7 +491,9 @@ class SimpleAssignmentTypeInferer:
             if not resolve_assignments(assignments):
                 if not resolve_partial(assignments):
                     break
-        inferred = set()
+
+        inferred = OrderedSet()  # Used for iteration, ordering matters.
+
         # First pass
         for entry in scope.entries.values():
             if entry.type is not unspecified_type:

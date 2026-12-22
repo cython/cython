@@ -102,6 +102,14 @@ class Context:
     def shared_utility_qualified_name(self):
         return self.options.shared_utility_qualified_name if self.options else None
 
+    @property
+    def in_shared_utility_module(self) -> bool:
+        return bool(self.shared_c_file_path)
+
+    @property
+    def using_shared_utility_module(self) -> bool:
+        return bool(self.shared_utility_qualified_name)
+
     def set_language_level(self, level):
         from .Future import print_function, unicode_literals, absolute_import, division, generator_stop
         future_directives = set()
@@ -264,7 +272,13 @@ class Context:
                 try:
                     if debug_find_module:
                         print("Context.find_module: Parsing %s" % pxd_pathname)
-                    rel_path = module_name.replace('.', os.sep) + os.path.splitext(pxd_pathname)[1]
+                    pxd_filename = os.path.basename(pxd_pathname)
+                    # Package init modules live below the full module path, all else next to it.
+                    packages = module_name.split('.')
+                    if not pxd_filename.startswith('__init__.'):
+                        packages.pop()
+                    # Build full package file path, preserving version suffixes such as ".cython-30.pxd".
+                    rel_path = os.path.join(*packages, pxd_filename)
                     if not pxd_pathname.endswith(rel_path):
                         rel_path = pxd_pathname  # safety measure to prevent printing incorrect paths
                     source_desc = FileSourceDescriptor(pxd_pathname, rel_path)
@@ -511,14 +525,21 @@ def run_cached_pipeline(source, options, full_module_name, context, cache, finge
     output_filename = get_output_filename(source, cwd, options)
     cached = cache.lookup_cache(output_filename, fingerprint)
     if cached:
-        cache.load_from_cache(output_filename, cached)
+        try:
+            cache.load_from_cache(output_filename, cached)
+        except FileNotFoundError:
+            # Cached file was concurrently deleted, need to regenerate it.
+            pass
+        else:
+            source_ext = os.path.splitext(source)[1]
+            options.configure_language_defaults(source_ext[1:])  # py/pyx
 
-        source_ext = os.path.splitext(source)[1]
-        options.configure_language_defaults(source_ext[1:])  # py/pyx
-
-        source = setup_source_object(source, source_ext, full_module_name, options, context)
-        # Set up result object
-        return create_default_resultobj(source, options)
+            source = setup_source_object(source, source_ext, full_module_name, options, context)
+            # Set up result object
+            result = create_default_resultobj(source, options)
+            if options.depfile:
+                _write_depfile(result, context)
+            return result
 
     result = run_pipeline(source, options, full_module_name, context)
     if fingerprint:
@@ -566,10 +587,14 @@ def run_pipeline(source, options, full_module_name, context):
     err, enddata = Pipeline.run_pipeline(pipeline, source)
     context.teardown_errors(err, options, result)
     if err is None and options.depfile:
-        from ..Build.Dependencies import create_dependency_tree
-        dependencies = create_dependency_tree(context).all_dependencies(result.main_source_file)
-        Utils.write_depfile(result.c_file, result.main_source_file, dependencies)
+        _write_depfile(result, context)
     return result
+
+
+def _write_depfile(result, context):
+    from ..Build.Dependencies import create_dependency_tree
+    dependencies = create_dependency_tree(context).all_dependencies(result.main_source_file)
+    Utils.write_depfile(result.c_file, result.main_source_file, dependencies)
 
 
 # ------------------------------------------------------------------------
@@ -782,7 +807,9 @@ def search_include_directories(dirs, qualified_name, suffix="", pos=None, includ
         namespace_dirs = []
         for dirname in dirs:
             package_dir, is_namespace = Utils.check_package_dir(dirname, package_names)
-            if package_dir is not None:
+            # Build hooks can create include directories between lookups, so
+            # existence must not be cached with the shared package prefixes.
+            if package_dir is not None and os.path.isdir(package_dir or os.curdir):
                 if is_namespace:
                     namespace_dirs.append(package_dir)
                     continue

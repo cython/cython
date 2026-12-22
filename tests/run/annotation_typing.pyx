@@ -537,6 +537,18 @@ def def_none_as_type(a: None) -> None:
     """
     return c_none_as_type(a)
 
+@cython.annotation_typing(False)
+def default_dict_annotation_typing_disabled():
+    """
+    >>> default_dict_annotation_typing_disabled()
+    [defaultdict(<class 'int'>, {'severity': 1})]
+    """
+    from collections import defaultdict
+
+    values: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    values["target"]["severity"] += 1
+    return [counts for _, counts in values.items()]
+
 
 def optional_sequence_item_inference(
     total_size: float | None = None,

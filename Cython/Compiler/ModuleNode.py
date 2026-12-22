@@ -129,8 +129,8 @@ class SharedUtilityExporter:
     stages of compilation.
     """
     def __init__(self, pos, mod_init_subfunction, scope):
-        self.in_shared_utility_module = bool(scope.context.shared_c_file_path)
-        self.using_shared_utility_module = bool(scope.context.shared_utility_qualified_name)
+        self.in_shared_utility_module = scope.context.in_shared_utility_module
+        self.using_shared_utility_module = scope.context.using_shared_utility_module
         self.pos = pos
         self.scope = scope
         self.import_code = mod_init_subfunction("Shared function import code")
@@ -501,9 +501,10 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
             h_code.putln("")
             for entry in api_funcs:
                 type = CPtrType(entry.type)
-                cname = env.mangle(Naming.func_prefix_api, entry.name)
+                api_name = entry.legacy_capi_name if entry.is_fused_specialized else entry.name
+                cname = env.mangle(Naming.func_prefix_api, api_name)
                 h_code.putln("static %s = 0;" % type.declaration_code(cname))
-                h_code.putln("#define %s %s" % (entry.name, cname))
+                h_code.putln("#define %s %s" % (api_name, cname))
                 h_code.globalstate.use_entry_utility_code(entry)
         if api_vars:
             h_code.putln("")
@@ -517,6 +518,8 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
             put_utility_code("VoidPtrImport", "ImportExport.c")
         if api_funcs:
             put_utility_code("FunctionImport", "ImportExport.c")
+            if any(entry.is_fused_specialized for entry in api_funcs):
+                put_utility_code("FunctionImportFused", "ImportExport.c")
         if api_extension_types:
             put_utility_code("TypeImport", "ImportExport.c")
         h_code.putln("")
@@ -525,11 +528,16 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
         h_code.putln('module = PyImport_ImportModule(%s);' % env.qualified_name.as_c_string_literal())
         h_code.putln("if (!module) goto bad;")
         for entry in api_funcs:
-            cname = env.mangle(Naming.func_prefix_api, entry.name)
+            api_name = entry.legacy_capi_name if entry.is_fused_specialized else entry.name
+            cname = env.mangle(Naming.func_prefix_api, api_name)
             sig = entry.type.signature_string()
+            if entry.is_fused_specialized:
+                h_code.putln(
+                    'if (__Pyx_ImportFusedFunction_%s(module, %s, (void (**)(void))&%s, "%s") < 0) goto bad;'
+                    % (Naming.cyversion, entry.name.as_c_string_literal(), cname, sig))
             h_code.putln(
                 'if (__Pyx_ImportFunction_%s(module, %s, (void (**)(void))&%s, "%s") < 0) goto bad;'
-                % (Naming.cyversion, entry.name.as_c_string_literal(), cname, sig))
+                % (Naming.cyversion, api_name.as_c_string_literal(), cname, sig))
         for entry in api_vars:
             cname = env.mangle(Naming.varptr_prefix_api, entry.name)
             sig = entry.type.empty_declaration_code()
@@ -674,7 +682,10 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
         result.c_file_generated = 1
         if options.gdb_debug:
             self._serialize_lineno_map(env, rootwriter)
-        if Options.annotate or options.annotate:
+        if (
+            (Options.annotate or options.annotate) and not
+            self.scope.context.in_shared_utility_module
+        ):
             self._generate_annotations(rootwriter, result, options)
 
     def _generate_annotations(self, rootwriter, result, options):
@@ -1029,7 +1040,6 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
 
         code.put(Nodes.branch_prediction_macros)
 
-        self._put_setup_code(code, "PretendToInitialize")
         code.putln('')
         code.putln('#if !CYTHON_USE_MODULE_STATE')
         code.putln('static PyObject *%s = NULL;' % env.module_cname)
@@ -1504,6 +1514,51 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
                     module_state_traverse.putln(
                         "Py_VISIT(traverse_module_state->%s);" % (
                         entry.type.typeobj_cname))
+                self._generate_type_freelist_cleanup(
+                    entry.type, module_state_clear, module_state_traverse,
+                    'clear_module_state', 'traverse_module_state')
+
+    def _generate_type_freelist_cleanup(self, cclass_type, clear_code, traverse_code,
+            clear_module_state_cname=None, traverse_module_state_cname=None):
+        if cclass_type.is_external or cclass_type.base_type:
+            return
+        if not cclass_type.scope.directives.get('freelist', 0):
+            return
+        scope = cclass_type.scope
+
+        def get_names(code, state_cname):
+            if state_cname:
+                return (
+                    f"{state_cname}->{scope.mangle_internal(Naming.freelist_name)}",
+                    f"{state_cname}->{scope.mangle_internal(Naming.freecount_name)}"
+                )
+            else:
+                return (
+                    code.name_in_main_c_code_module_state(scope.mangle_internal(Naming.freelist_name)),
+                    code.name_in_main_c_code_module_state(scope.mangle_internal(Naming.freecount_name))
+                )
+
+        freelist_name, freecount_name = get_names(clear_code, clear_module_state_cname)
+        clear_code.globalstate.use_utility_code(
+            UtilityCode.load_cached("ClearFreelist", "ExtensionTypes.c"))
+        clear_code.putln('#if CYTHON_USE_FREELISTS')
+        clear_code.putln(f"__Pyx_ClearFreelist((PyObject **)&{freelist_name}, &{freecount_name});")
+        clear_code.putln('#endif')  # CYTHON_USE_FREELISTS
+
+        if traverse_code is None:
+            return
+        freelist_name, freecount_name = get_names(traverse_code, traverse_module_state_cname)
+        traverse_code.globalstate.use_utility_code(
+            UtilityCode.load_cached("VisitFreelist", "ExtensionTypes.c"))
+        traverse_code.putln('#if CYTHON_USE_FREELISTS')
+        traverse_code.putln("{")
+        traverse_code.putln(
+            f"int visitres = __Pyx_VisitFreelist((PyObject **)&{freelist_name}, {freecount_name}, visit, arg);")
+        traverse_code.putln("if (visitres != 0) {")
+        traverse_code.putln("return visitres;")
+        traverse_code.putln("}")
+        traverse_code.putln("}")
+        traverse_code.putln('#endif')  # CYTHON_USE_FREELISTS
 
     def generate_cvariable_declarations(self, env, code, definition):
         if env.is_cython_builtin:
@@ -3613,7 +3668,7 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
         code.putln("if (pystate_addmodule_run) {")
         code.putln("PyObject *tp, *value, *tb;")
         code.putln("__Pyx_PyErr_FetchException(&tp, &value, &tb);")
-        code.putln("PyState_RemoveModule(&%s);" % Naming.pymoduledef_cname)
+        code.putln(f"__Pyx_State_RemoveModule(&{Naming.pymoduledef_cname});")
         code.putln("__Pyx_PyErr_RestoreException(tp, value, tb);")
         code.putln("}")
         code.putln("#endif")
@@ -3633,6 +3688,9 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
         code.putln('}')
 
         tempdecl_code.put_temp_declarations(code.funcstate)
+        if code.funcstate.has_except_star:
+            tempdecl_code.putln(
+                f"int {Naming.skip_add_traceback_cname} = 0;")
 
         code.exit_cfunc_scope()
 
@@ -3821,20 +3879,7 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
                               clear_before_decref=True,
                               nanny=False)
         for entry in env.c_class_entries:
-            cclass_type = entry.type
-            if cclass_type.is_external or cclass_type.base_type:
-                continue
-            if cclass_type.scope.directives.get('freelist', 0):
-                scope = cclass_type.scope
-                freelist_name = code.name_in_main_c_code_module_state(
-                    scope.mangle_internal(Naming.freelist_name))
-                freecount_name = code.name_in_main_c_code_module_state(
-                    scope.mangle_internal(Naming.freecount_name))
-                code.globalstate.use_utility_code(
-                    UtilityCode.load_cached("ClearFreelist", "ExtensionTypes.c"))
-                code.putln('#if CYTHON_USE_FREELISTS')
-                code.putln(f"__Pyx_ClearFreelist((PyObject **)&{freelist_name}, &{freecount_name});")
-                code.putln('#endif')  # CYTHON_USE_FREELISTS
+            self._generate_type_freelist_cleanup(entry.type, code, None)
 #        for entry in env.pynum_entries:
 #            code.put_decref_clear(entry.cname,
 #                                  PyrexTypes.py_object_type,
@@ -4018,10 +4063,7 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
         code.funcstate.release_temp(module_temp)
 
         code.putln("#if CYTHON_COMPILING_IN_CPYTHON_FREETHREADING")
-        gil_option = ("Py_MOD_GIL_NOT_USED"
-                      if env.directives["freethreading_compatible"]
-                      else "Py_MOD_GIL_USED")
-        code.putln(f"PyUnstable_Module_SetGIL({env.module_cname}, {gil_option});")
+        code.putln(f"PyUnstable_Module_SetGIL({env.module_cname}, __Pyx_FREETHREADING_COMPATIBLE);")
         code.putln("#endif")
 
         code.putln(f"{Naming.modulestatevalue_cname} = {Naming.modulestateglobal_cname};")

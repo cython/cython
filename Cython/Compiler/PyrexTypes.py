@@ -1118,7 +1118,7 @@ class MemoryViewSliceType(PyrexType):
         assert self._dtype_to_py_func
         assert self._dtype_from_py_func
 
-        to_py_func = "(PyObject *(*)(char *)) " + self._dtype_to_py_func
+        to_py_func = "(PyObject *(*)(const char *)) " + self._dtype_to_py_func
         from_py_func = "(int (*)(char *, PyObject *)) " + self._dtype_from_py_func
 
         tup = (result_code, source_code, self.ndim, to_py_func, from_py_func, self.dtype.is_pyobject)
@@ -1864,6 +1864,7 @@ class BuiltinObjectType(PyObjectType):
     typedef_flag = True
     is_external = True
     decl_type = 'PyObject'
+    type_check_utility_code = None
 
     _builtin_type_flag_mapping = {
         'int': ['is_pyint_type'],
@@ -1883,6 +1884,7 @@ class BuiltinObjectType(PyObjectType):
         'dict_keys': ['supports_container_type'],
         'dict_values': ['supports_container_type'],
         'dict_items': ['supports_container_type'],
+        'zip': ['supports_container_type'],
     }
     _builtin_type_flag_mapping.update(
         # Extended to set '.is_exception_type' for all builtin exception types.
@@ -1890,7 +1892,7 @@ class BuiltinObjectType(PyObjectType):
 
     _get_type_flags_for = _builtin_type_flag_mapping.get
 
-    def __init__(self, name, cname, objstruct_cname=None):
+    def __init__(self, name, cname, objstruct_cname=None, type_check_utility_code=None):
         self.name = name
         self.cname = cname
         self.objstruct_cname = objstruct_cname
@@ -1900,6 +1902,8 @@ class BuiltinObjectType(PyObjectType):
             # Special case the type type, as many C API calls (and other
             # libraries) actually expect a PyTypeObject* for type arguments.
             self.decl_type = objstruct_cname
+        if type_check_utility_code:
+            self.type_check_utility_code = type_check_utility_code
 
         self._init_builtin_type_flags(name)
         if self.is_exception_type:
@@ -1974,21 +1978,22 @@ class BuiltinObjectType(PyObjectType):
     def isinstance_code(self, arg):
         return '%s(%s)' % (self.type_check_function(exact=False), arg)
 
-    def type_test_code(self, scope, arg, allow_none=True, exact=True):
+    def type_test_code(self, scope_or_globalstate, arg, allow_none=True, exact=True):
         type_check = self.type_check_function(exact=exact)
         check = f'likely({type_check}({arg}))'
         if len(self.name) > 42:
             warning(None, f"Name length in 'RaiseUnexpectedTypeError' needs adjustment to at least {len(self.name)}", 1)
-        scope.use_utility_code(UtilityCode.load_cached(
-                    "RaiseUnexpectedTypeError", "ObjectHandling.c"))
+        scope_or_globalstate.use_utility_code(self.type_check_utility_code)
+        scope_or_globalstate.use_utility_code(
+            UtilityCode.load_cached("RaiseUnexpectedTypeError", "ObjectHandling.c"))
         if allow_none:
             check += f'||(({arg}) == Py_None)'
         return check + f' || __Pyx_RaiseUnexpectedTypeError("{self.name}", {arg})'
 
-    def convert_to_basetype(self, code, pos, arg_cname, allow_none=True, arg_name_cstring="NULL"):
+    def convert_to_basetype(self, code, pos, arg_cname_lvalue, allow_none=True, arg_name_cstring="NULL"):
         """Generate type checking code that converts compatible (number) types to the plain base type in-place.
 
-        Replaces the C value in 'arg_cname' on conversion or error, decrefing the original value.
+        Replaces the C value in 'arg_cname_lvalue' on conversion or error, decrefing the original value.
         """
         if self.is_pyfloat_type:
             utility_code_name = "pyfloat_simplify"
@@ -1998,14 +2003,14 @@ class BuiltinObjectType(PyObjectType):
             cfunc = "__Pyx_PyInt_FromNumber"
         else:
             # No conversion, simple type check.
-            type_test = self.type_test_code(code.globalstate, arg_cname, allow_none=allow_none)
+            type_test = self.type_test_code(code.globalstate, arg_cname_lvalue, allow_none=allow_none)
             code.putln(f"if (!({type_test})) {code.error_goto(pos)}")
             return
 
         code.globalstate.use_utility_code(
             UtilityCode.load_cached(utility_code_name, "TypeConversion.c"))
         code.put_error_if_neg(
-            pos, f"{cfunc}(&{arg_cname}, {arg_name_cstring}, {allow_none:d})"
+            pos, f"{cfunc}(&{arg_cname_lvalue}, {arg_name_cstring}, {allow_none:d})"
         )
 
     def declaration_code(self, entity_code,
@@ -4974,6 +4979,11 @@ class EnumMixin:
     Common implementation details for C and C++ enums.
     """
 
+    _subinterpreters_incompatible_message = (
+        "Module is declared as 'subinterpreters_compatible' but uses cpdef enums. "
+        "This is not supported yet since it uses global cdef objects and will likely crash."
+    )
+
     def create_enum_to_py_utility_code(self, env):
         from .UtilityCode import CythonUtilityCode
         self.to_py_function = "__Pyx_Enum_%s_to_py" % type_identifier(self)
@@ -5082,7 +5092,9 @@ class CppScopedEnumType(CType, EnumMixin):
                 "enum_doc": self.doc,
                 "static_modname": env.qualified_name,
             },
-            outer_module_scope=env.global_scope())
+            outer_module_scope=env.global_scope(),
+            subinterpreters_incompatible_message=self._subinterpreters_incompatible_message
+        )
 
         env.use_utility_code(rst)
 
@@ -5200,7 +5212,9 @@ class CEnumType(CIntLike, CType, EnumMixin):
                      "enum_to_pyint_func": enum_to_pyint_func,
                      "static_modname": env.qualified_name,
                      },
-            outer_module_scope=env.global_scope()))
+            outer_module_scope=env.global_scope(),
+            subinterpreters_incompatible_message=self._subinterpreters_incompatible_message
+        ))
 
     def create_to_py_utility_code(self, env):
         if self.to_py_function is not None:
@@ -6335,13 +6349,37 @@ def widest_cpp_type(type1, type2):
         return None
 
 
+def _numeric_value_type(type):
+    """
+    Return a label for the Python value type that a numeric C or Python type is converted to.
+    """
+    if type.is_complex or type.is_pycomplex_type:
+        return 'complex'
+    if type.is_float or type.is_pyfloat_type:
+        return 'float'
+    if type is c_bint_type or type.is_pybool_type:
+        return 'bool'
+    if type.is_int or type.is_enum or type.is_pyint_type:
+        return 'int'
+    return None
+
+
 def reduce_spanning_types(types):
     """Reduce a series of types to their common spanning type.
     """
     if not types:
         return py_object_type
     types = list(set_dedup(types))
-    return reduce(spanning_type, types) if types else py_object_type
+    if not types:
+        return py_object_type
+    span_type = reduce(spanning_type, types)
+    span_value_type = _numeric_value_type(span_type)
+    if span_value_type is not None and any(
+            _numeric_value_type(type) != span_value_type for type in types):
+        # Coercing the values to the spanning type would change their Python value type,
+        # e.g. int -> float -> complex or bool -> int.  Use a generic object type instead.
+        return py_object_type
+    return span_type
 
 
 def simple_c_type(signed, longness, name):

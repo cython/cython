@@ -239,6 +239,8 @@ class AbstractUtilityCode:
     def get_shared_library_scope(self, **kwargs):
         return None
 
+    def warn_for_subinterpreters(self, pos):
+        pass
 
 class UtilityCodeBase(AbstractUtilityCode):
     """
@@ -373,7 +375,7 @@ class UtilityCodeBase(AbstractUtilityCode):
                     type = 'impl'
                 utility = utilities[name]
             else:
-                tag_value = m.group('tag')
+                tag_value: str = m.group('tag')
                 if ':' not in tag_value:
                     raise RuntimeError(f"Found invalid tag '{tag_value}' in utility section {name}.{type}")
 
@@ -799,7 +801,7 @@ def add_macro_processor(*macro_names, regex=None, is_module_specific=False, _las
 def _wrap_c_string(_, matchobj):
     """Replace CSTRING('''xyz''') by a C compatible string, taking care of line breaks.
     """
-    content = matchobj.group(1).replace('"', r'\042')
+    content: str = matchobj.group(1).replace('"', r'\042')
     return ''.join(
         f'"{line}\\n"\n' if not line.endswith('\\') or line.endswith('\\\\') else f'"{line[:-1]}"\n'
         for line in content.splitlines())
@@ -860,7 +862,7 @@ def _inject_string_constant(output, matchobj):
 def _inject_empty_collection_constant(output, matchobj):
     """Replace 'EMPTY(bytes|tuple|...)' by a constant Python identifier cname.
     """
-    type_name = matchobj.group(1)
+    type_name: str = matchobj.group(1)
     return "%s->%s" % (
         Naming.modulestateglobal_cname,
         getattr(Naming, f'empty_{type_name}'))
@@ -1815,7 +1817,7 @@ class GlobalState:
 
             if c.type.is_memoryviewslice:
                 # TODO: Implement specific to type like CodeWriter.put_xdecref_clear()
-                cname += "->memview"
+                cname += ".memview"
 
             self.parts['module_state_traverse'].putln(
                 f"Py_VISIT(traverse_module_state->{cname});")
@@ -1969,7 +1971,7 @@ class GlobalState:
                 continue
             w.putln(
                 "const struct { "
-                f"const unsigned int length: {max(index).bit_length()}; "
+                f"const unsigned int length: {max(index).bit_length() or 1}; "
                 "} "
                 f"{stype}_length_index[] = {{{','.join(['{%d}' % length for length in index])}}};",
             )
