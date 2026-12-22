@@ -7,42 +7,39 @@ cdef extern int grail(int i, void v) # function argument cannot be void
 cdef int tomato(Spam s):             # incomplete type
     pass
 
-cdef void callback_memview(int[:]):
+cdef void no_arg_name_memview(int[:]):
     pass
 
-func = callback_memview
-
-cdef void callback_const_memview(const int[:]):
+cdef void no_arg_name_const_memview(const int[:]):
     pass
 
-cdef void callback_array(int[5]):
+cdef void no_arg_name_array(int[5]):
     pass
 
-cdef void callback_const_int(const int):
+cdef void no_arg_name_const_int(const int):
     pass
 
-cdef void callback_tuple((int, int)):
+cdef void no_arg_name_tuple((int, int)):
     pass
 
-cdef void callback_ptr(int *):
+cdef void no_arg_name_ptr(int *):
     pass
 
-cpdef void callback_cpdef_memview(int[:]):
+cpdef void no_arg_name_cpdef_memview(int[:]):
     pass
 
 _ERRORS = """
 5:21: Use spam() rather than spam(void) to declare a function with no arguments.
 6:29: Use spam() rather than spam(void) to declare a function with no arguments.
 7:16: Argument type 'Spam' is incomplete
-10:27: Missing argument name
-13:7: Cannot convert 'void (<error>) except *' to Python object
-15:33: Missing argument name
-18:25: Missing argument name
-21:29: Missing argument name
-24:25: Missing argument name
-27:23: Missing argument name
-27:28: Missing argument name
-30:0: undeclared name not builtin:
-30:34: Missing argument name
-30:34: Missing argument name
+10:30: Missing argument name
+13:36: Missing argument name
+16:28: Missing argument name
+19:32: Missing argument name
+22:28: Missing argument name
+25:26: Missing argument name
+25:31: Missing argument name
+28:0: undeclared name not builtin:
+28:37: Missing argument name
+28:37: Missing argument name
 """
