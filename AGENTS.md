@@ -110,12 +110,14 @@ _ERRORS = """
 
 ### Efficiency
 
-- Compiling test modules is costly. Keep multiple related tests in a single module so it is compiled
-  once and all of its tests run together.
+Compiling test modules is costly. Keep multiple related tests in a single module so it is compiled
+once and all of its tests run together. Do not create a new test file if a related test file
+already exists that can be extended.
 
 ### Source tree tests
 
-The tests directory contains test files with the `.srctree` file extension.
+Tests that strictly require multiple files (e.g. build tests or tests with .pxd files)
+are written in test files with the `.srctree` file extension.
 They are single-file concatenations of multiple source files, often in different directories,
 that the test runner writes into a test specific directory before it executes the test.
 
@@ -164,6 +166,8 @@ def test_add(a, b):
 
 ```
 
+Do not use `.srctree` tests for test cases that do not require separate files.
+
 ## Code style
 
 - Follow PEP-8, with the project-specific exceptions below. Where this file and PEP-8 disagree, this file wins.
@@ -199,39 +203,50 @@ c_code = "static void init_%s(void) { return; }" % name
 
 Before a change is ready, check that it:
 
-- includes a test for the new behaviour or the fixed bug, in an existing or new test module,
-- passes the relevant test modules, and the full suite if the change touches core compiler behaviour,
-- follows the code style rules above,
-- includes a changelog entry in `CHANGES.rst` if the change is visible to users.
-
-Example changelog entry (crediting the contributor name "Alvin Contributor"):
-
-```
-* Some previously unsupported unpacking cases in assignments were implemented.
-  Patch by Alvin Contributor.  (Github issue :issue:`1234`)
-```
+- includes a test for the new behaviour or the fixed bug, in an existing or new test module
+- passes the relevant test modules, and the full suite if the change touches core compiler behaviour
+- follows the code style rules above
 
 ## Commits and branches
 
 Commit messages should
-- describe the change in present tense.
+
+- consist of a short imperative summary line and a body that explains why the change was made
+- describe the change in present tense
 - end with a ticket reference (if applicable), e.g. `Closes https://github.com/cython/cython/issues/1234`
 - use full Github URL paths for ticket and pull references instead of plain ticket numbers
 
 For non-trivial changes, the change description should be preceded by a problem description
 that separately describes the previous status and explains why it was problematic or insufficient.
 
-- Commit message convention: `<TBD: e.g. short imperative summary line, body explains why>`.
 - If a ticket number exists, branch naming should include it: `gh<number>-description`.
   Otherwise, a descriptive text name is sufficient.
 
 ## Relevant information for pull requests
 
 - Clearly and briefly explain the problem that the PR aims to solve.
+  Focus on a clear description of what does not work and why that is undesirable.
+  Show an example of Cython code that fails.
+- Report what the human instructing you is trying to achieve.
 - When sending a PR, do not open an issue ticket in addition to the PR,
   unless the following PR discussion explicitly asks you to.
 - If the proposed change may affect the performance of the generated code, provide timing information for
   relevant Cython source code. Provide instruction counts in addition to timings, if possible.
+- If the change is visible to Cython users, add a separate changelog paragraph into the PR description.
+  Do not add a changelog entry to `CHANGES.rst` to avoid merge conflicts.
+
+  Example changelog entry, crediting the contributor name "Alvin Contributor"
+  and linking to either an existing Github Issues ticket or the PR number itself.
+
+  ```
+  Changelog entry:
+
+  * Some previously unsupported unpacking cases in assignments were implemented.
+    Patch by Alvin Contributor.  (Github issue :issue:`1234`)
+  ```
+
+When changes are made to a PR, by humans or agents, update the PR description accordingly.
+Update any performance numbers that were provided as well as the changelog paragraph.
 
 ## Behaviour towards maintainers and other users
 
