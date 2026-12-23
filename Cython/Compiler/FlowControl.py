@@ -1116,6 +1116,24 @@ class ControlFlowAnalysis(CythonTransform):
             self.flow.block = None
         return node
 
+    def _mark_assignments(self, target, rhs_list, rhs_scope=None):
+        if not rhs_list or not self.flow.block:
+            return
+        if len(rhs_list) == 1:
+            self.mark_assignment(target, rhs_list[0], rhs_scope=rhs_scope)
+            return
+        branch_entry = self.flow.block
+        next_block = self.flow.newblock()
+        for rhs in rhs_list:
+            self.flow.nextblock(parent=branch_entry)
+            self.mark_assignment(target, rhs, rhs_scope=rhs_scope)
+            if self.flow.block:
+                self.flow.block.add_child(next_block)
+        if next_block.parents:
+            self.flow.block = next_block
+        else:
+            self.flow.block = None
+
     def mark_forloop_target(self, node):
         # TODO: Remove redundancy with range optimization...
         is_special = False
@@ -1149,15 +1167,14 @@ class ControlFlowAnalysis(CythonTransform):
                 entry = env.lookup(function.name)
                 if entry and entry.is_type and entry.type is Builtin.range_type:
                     is_special = True
-                    for arg in sequence.args[:2]:
-                        self.mark_assignment(target, arg, rhs_scope=node.iterator.expr_scope)
+                    rhs_list = list(sequence.args[:2])
                     if len(sequence.args) > 2:
-                        self.mark_assignment(target, self.constant_folder(
+                        rhs_list.append(self.constant_folder(
                             ExprNodes.binop_node(node.pos,
                                                     '+',
                                                     sequence.args[0],
-                                                    sequence.args[2])),
-                                            rhs_scope=node.iterator.expr_scope)
+                                                    sequence.args[2])))
+                    self._mark_assignments(target, rhs_list, rhs_scope=node.iterator.expr_scope)
 
         if not is_special:
             # A for-loop basically translates to subsequent calls to
@@ -1170,17 +1187,18 @@ class ControlFlowAnalysis(CythonTransform):
 
     def mark_parallel_forloop_assignment(self, node):
         target = node.target
-        for arg in node.args[:2]:
-            self.mark_assignment(target, arg)
+        if not node.args:
+            # Almost certainly an error
+            self.mark_assignment(target)
+            return
+        rhs_list = list(node.args[:2])
         if len(node.args) > 2:
-            self.mark_assignment(target, self.constant_folder(
+            rhs_list.append(self.constant_folder(
                 ExprNodes.binop_node(node.pos,
                                         '+',
                                         node.args[0],
                                         node.args[2])))
-        if not node.args:
-            # Almost certainly an error
-            self.mark_assignment(target)
+        self._mark_assignments(target, rhs_list)
 
     def visit_AsyncForStatNode(self, node):
         return self.visit_ForInStatNode(node)
@@ -1275,10 +1293,11 @@ class ControlFlowAnalysis(CythonTransform):
         condition_block_end = self.flow.block
         # Target assignment
         self.flow.nextblock()
-        self.mark_assignment(node.target, node.bound1)
+        rhs_list = [node.bound1]
         if node.step is not None:
-            self.mark_assignment(node.target, self.constant_folder(
+            rhs_list.append(self.constant_folder(
                 ExprNodes.binop_node(node.pos, '+', node.bound1, node.step)))
+        self._mark_assignments(node.target, rhs_list)
         # Body block
         self.flow.nextblock()
         self._visit(node.body)
