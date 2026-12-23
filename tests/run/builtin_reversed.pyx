@@ -167,3 +167,13 @@ def test_dict():
         print(cython.typeof(key))
     for val in reversed(d.values()):
         print(cython.typeof(key))
+
+def test_infer_for_loop_variables():
+    """
+    >>> test_infer_for_loop_variables()
+    (2, 'b', 'int', 'str object')
+    (1, 'a', 'int', 'str object')
+    """
+    l: list[tuple[cython.int, str]] = [(1, 'a'), (2, 'b')]
+    for i, ch in reversed(l):
+        print(i, ch, cython.typeof(i), cython.typeof(ch))
