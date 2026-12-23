@@ -1945,6 +1945,9 @@ class CTypeDefNode(StatNode):
             base, env, visibility=self.visibility, in_pxd=self.in_pxd)
         name = name_declarator.name
         cname = name_declarator.cname
+        if name == '':
+            error(self.declarator.pos, "Missing name in declaration.")
+            return
 
         entry = env.declare_typedef(
             name, type, self.pos,

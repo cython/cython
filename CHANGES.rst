@@ -8,6 +8,14 @@ Cython Changelog
 Features added
 --------------
 
+* ``str()`` and ``bytes()`` now always return the exact type instead of a subtype.
+  This follows a change in CPython 3.16.
+  See https://github.com/python/cpython/pull/112583
+  (Github issue :issue:`8222`)
+
+* The return type of the builtin functions ``dir()`` and ``zip()`` is inferred.
+  (Github issues :issue:`7995`, :issue:`8233`)
+
 * Some previously unsupported unpacking cases in assignments were implemented.
   Patch by Enrico Lockner.  (Github issue :issue:`8105`)
 
@@ -17,6 +25,12 @@ Features added
 * Runtime conversion of a read-only memoryview to a writable memoryview is now detected
   and raises an exception.
   (Github issue :issue:`8073`)
+
+* Some internal improvements were made for PyPy 3.12.
+  Patch by Matti Picus.  (Github issue :issue:`8194`)
+
+* ``.startswith()`` and ``.endswith()`` on str/bytes use slightly more efficient code for common cases.
+  (Github issue :issue:`8215`)
 
 Bugs fixed
 ----------
@@ -41,8 +55,28 @@ Bugs fixed
   could yield integers instead of bytes objects as loop variable values.
   (Github issue :issue:`8103`)
 
+* ``min()`` and ``max()`` could evaluate non-trivial arguments out of order.
+  Patch by Sungmin Park.  (Github issue :issue:`8149`)
+
+* Private property names (``property __name:``) were not mangled in extension types.
+  Patch by vinilpolepalli.  (Github issue :issue:`5674`)
+
+* With `CYTHON_USE_MODULE_STATE=1`, a C function called from `nogil` without an optional argument
+  could crash when its default was an enum member or a Cython-defined numeric const global.
+  Patch by demrom.  (Github issue :issue:`8082`)
+
 * ``libcpp.string`` not longer requires the C++17 ``string_view`` header.
   (Github issue :issue:`8126`)
+
+* A C compiler "undefined behaviour" warning about ``const`` usage in the memoryview code was resolved.
+  Patch by Mike Kruskal.  (Github issue :issue:`8217`)
+
+* Converting a Python integer to an unscoped C++ enum could generate an invalid C++ cast
+  when ``-1`` is not part of the enum values.
+  (Github issue :issue:`8260`)
+
+* Memoryviews incorrectly rejected some item type variants with nested structs.
+  Patch by haighcam.  (Github issue :issue:`7968`)
 
 * Memoryviews did not report their full buffer size to Python's ``sys.getsizeof()``.
   Patch by 0z5a.  (Github issue :issue:`7073`)
@@ -50,11 +84,47 @@ Bugs fixed
 * ``pass`` statements were rejected in a few valid places.
   (Github issue :issue:`8038`)
 
+* Misspelled ctypedefs of function pointers could crash Cython instead of reporting an error.
+  Patch by mayoka0.  (Github issue :issue:`3498`)
+
 * Some concurrency and cleanup issues were resolved for the compilation cache.
   Patch by Vyas Ramasubramani.  (Github issue :issue:`8108`)
 
+* Enabling the Cython cache could prevent the depfile from being written.
+  Patch by Vyas Ramasubramani.  (Github issue :issue:`8155`)
+
+* Dependency search wasted time uselessly traversing namespace package candidates.
+  Patch by Vyas Ramasubramani.  (Github issue :issue:`8161`)
+
 Other changes
 -------------
+
+
+3.3.3 (202?-??-??)
+==================
+
+* Directly unpacking a sliced container with non-constant start index could crash Cython.
+  Patch by Sungmin Park.  (Github issue :issue:`8122`)
+
+* After invalid numeric C operations, type inference could crash the compiler.
+  Patch by Syogo-Suganoya.  (Github issue :issue:`6724`)
+
+* Using generator expressions in ``cpdef`` functions could crash Cython instead of reporting an error.
+  Patch by jay23606.  (Github issue :issue:`7196`)
+
+* Leaving a critical section or lock context manager with ``break``, ``continue`` or ``return``
+  could leak the arguments passed into the context manager.
+  Patch by Pierre-Yves Le Borgne.  (Github issue :issue:`8156`)
+
+* For large index numbers, implementing ``__getitem__``, ``__setitem__`` or ``__delitem__``
+  could pass them though ``Py_ssize_t`` even though the declared argument type would have accepted them.
+  (Github issue :issue:`8211`)
+
+* ``cython.typeof(cython.cast(…))`` failed to report the correct type from the cast.
+  Patch by vinilpolepalli.  (Github issue :issue:`7366`)
+
+* ``__weakrefoffset__`` was ignored for Cython functions in non-vectorcall Limited API versions.
+  (Github issue :issue:`8204`)
 
 
 3.3.2 (2026-11-25)

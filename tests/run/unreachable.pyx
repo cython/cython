@@ -1,5 +1,5 @@
 # mode: run
-# tag: generators unreachable
+# tag: generators, unreachable
 
 def with_yield_removed():
     """
