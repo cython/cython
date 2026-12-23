@@ -782,6 +782,10 @@ class ExprNode(Node):
                 return type.specialize(env.fused_to_specific)
             except KeyError:
                 pass
+            except CannotSpecialize:
+                error(self.pos,
+                      "Type cannot be specialized since it is not a fused argument to this function")
+                return error_type
         if type and type.is_fused:
             error(self.pos, "Type is not specific")
         return type
@@ -4718,7 +4722,7 @@ class IndexNode(_IndexingBaseNode):
             indices = [self.index]
         type_indices = []
         for index in indices:
-            type_indices.append(index.analyse_as_type(env))
+            type_indices.append(index.analyse_as_specialized_type(env))
             if type_indices[-1] is None:
                 if required:
                     error(index.pos, "not parsable as a type")
@@ -4765,9 +4769,6 @@ class IndexNode(_IndexingBaseNode):
 
             self.is_fused_index = False
             return
-
-        for i, type in enumerate(specific_types):
-            specific_types[i] = type.specialize_fused(env)
 
         fused_types = base_type.get_fused_types()
         if len(specific_types) > len(fused_types):
