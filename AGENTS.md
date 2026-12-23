@@ -217,9 +217,9 @@ msg = f"Compiling module {name} from {path}"
 c_code = "static void init_%s(void) { return; }" % name
 ```
 
-### Type annotations
+### Python type annotations
 
-- Cython's code base intentionally uses type annotations sparsely.
+- Cython's code base intentionally uses Python type annotations sparsely.
 - Avoid type annotations where they do not provide a considerable benefit for readability or context help in IDEs.
 - Add type annotations to selected arguments of newly added function signatures if they considerably
   improve the readability of the code and/or help humans get better context help in their IDEs.
