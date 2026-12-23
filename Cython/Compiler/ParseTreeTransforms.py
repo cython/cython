@@ -2260,7 +2260,8 @@ if VALUE is not None:
         node.analyse_declarations(self.current_env())
         self.visitchildren(node)
         self.seen_vars_stack.pop()
-        node.body.stats.extend(self.extra_module_declarations)
+        # Prepend so RemoveUnreachableCode cannot drop them after a module-level terminator.
+        node.body.stats[:0] = self.extra_module_declarations
         return node
 
     def visit_LambdaNode(self, node):
