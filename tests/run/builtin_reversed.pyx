@@ -2,9 +2,8 @@ import cython
 
 def test_no_argument():
     """
-    >>> test_no_argument()  #doctest: +ELLIPSIS
+    >>> test_no_argument()
     Traceback (most recent call last):
-    ...
     TypeError: reversed expected 1 argument, got 0
     """
     reversed()
@@ -18,9 +17,8 @@ def test_empty():
 
 def test_noniterable():
     """
-    >>> test_noniterable()  #doctest: +ELLIPSIS
+    >>> test_noniterable()
     Traceback (most recent call last):
-    ...
     TypeError: 'int' object is not reversible
     """
     for l in reversed(1):
@@ -77,9 +75,8 @@ def test_str(s: str):
 
 def test_set(s: set[int]):
     """
-    >>> test_set(set({1, 2, 3}))  #doctest: +ELLIPSIS
+    >>> test_set(set({1, 2, 3}))
     Traceback (most recent call last):
-    ...
     TypeError: 'set' object is not reversible
     """
     for l in reversed(s):
@@ -94,42 +91,42 @@ cdef class B(A):
 def test_common_type1():
     """
     >>> test_common_type1()
-    A
-    A
+    (1, 'A')
+    (0, 'A')
     """
     l1: tuple[A, B] = (A(), B()) # Common type: A
     for l in reversed(l1):
-        print(cython.typeof(l))
+        print(l1.index(l), cython.typeof(l))
 
 def test_common_type2():
     """
     >>> test_common_type2()
-    A
-    A
+    (1, 'A')
+    (0, 'A')
     """
     l2: tuple[B, A] = (B(), A()) # Common type: A
     for l in reversed(l2):
-        print(cython.typeof(l))
+        print(l2.index(l), cython.typeof(l))
 
 def test_common_type3():
     """
     >>> test_common_type3()
-    B
-    B
+    (1, 'B')
+    (0, 'B')
     """
     l3: tuple[B, B] = (B(), B()) # Common type: B
     for l in reversed(l3):
-        print(cython.typeof(l))
+        print(l3.index(l), cython.typeof(l))
 
 def test_common_type4():
     """
     >>> test_common_type4()
-    Python object
-    Python object
+    (1, 'Python object')
+    (0, 'Python object')
     """
     l4: tuple[A, int] = (A(), 5) # Common type: python object
     for l in reversed(l4):
-        print(cython.typeof(l))
+        print(l4.index(l), cython.typeof(l))
 
 def _reversed(l):
     return "Custom reversed"
