@@ -1,0 +1,181 @@
+# mode: run
+# tag: coverage,trace,shared_utility
+
+"""
+PYTHON setup.py build_ext -i
+PYTHON -m coverage run coverage_test.py
+PYTHON collect_coverage.py
+CYTHON generate-shared -X linetrace=True -X profile=True cli_shared.c
+PYTHON -c "code = open('cli_shared.c').read(); assert '__Pyx_TraceStartFunc' not in code and '__Pyx_TraceLine' not in code"
+"""
+
+######## setup.py ########
+
+from setuptools import setup, Extension
+from Cython.Build import cythonize
+
+define_macros = [
+    ('CYTHON_TRACE', '1'),
+    ('CYTHON_USE_SYS_MONITORING', '0'),
+]
+
+extensions = [
+    Extension('pkg.coverage_test_pyx', ['pkg/coverage_test_pyx.pyx'], define_macros=define_macros),
+    Extension('pkg.coverage_test_py', ['pkg/coverage_test_py.py'], define_macros=define_macros),
+    Extension('pkg._shared', ['pkg/_shared.c'], define_macros=define_macros),
+]
+
+setup(
+    ext_modules=cythonize(
+        extensions,
+        shared_utility_qualified_name='pkg._shared',
+        compiler_directives={
+            'linetrace': True,
+            'profile': True,
+            'auto_pickle': False,
+        },
+    )
+)
+
+
+######## .coveragerc ########
+[run]
+core = ctrace
+plugins = Cython.Coverage
+
+
+######## pkg/__init__.py ########
+
+######## pkg/coverage_test_py.py ########
+import cython
+
+
+def func1(a, b):
+    x = 1               #  5
+    return a + b + x    #  6
+
+
+def uncalled(a):
+    return a * 2        # 10
+
+
+######## pkg/coverage_test_pyx.pyx ########
+from array import array
+
+
+def func1(int a, int b):
+    cdef int x = 1      #  5
+    return a + b + x    #  6
+
+
+def sum_view(int[:] mv):
+    cdef int total = 0  # 10
+    cdef Py_ssize_t i
+    for i in range(mv.shape[0]):
+        total += mv[i]  # 13
+    return total        # 14
+
+
+def uncalled(int a):
+    return a * 2        # 18
+
+
+cdef class Counter:
+    cdef public int value
+    def __init__(self, int value):
+        self.value = value  # 24
+
+    def inc(self):
+        self.value += 1     # 27
+        return self.value   # 28
+
+
+def run_memview():
+    a = array('i', [1, 2, 3])  # 32
+    return sum_view(a)         # 33
+
+
+######## coverage_test.py ########
+
+from pkg import coverage_test_py, coverage_test_pyx, _shared
+
+for mod in (coverage_test_py, coverage_test_pyx):
+    assert not mod.__file__.endswith(('.py', '.pyc', '.pyx')), mod.__file__
+
+assert hasattr(_shared, '__pyx_capi__')
+assert coverage_test_py.func1(1, 2) == 4
+assert coverage_test_pyx.func1(1, 2) == 4
+assert coverage_test_pyx.run_memview() == 6
+assert coverage_test_pyx.Counter(5).inc() == 6
+
+
+######## collect_coverage.py ########
+
+import os
+import re
+import subprocess
+import sys
+
+
+def run_coverage_command(*command):
+    env = dict(os.environ, LANG='', LC_ALL='C')
+    return subprocess.check_output(
+        [sys.executable, '-m', 'coverage'] + list(command),
+        env=env,
+    )
+
+
+def run_report():
+    stdout = run_coverage_command('report', '--show-missing').decode('iso8859-1')
+    lines = stdout.splitlines()
+    print(stdout)
+
+    assert '_shared' not in stdout, "Shared utility module should not appear in coverage report:\n\n%s" % stdout
+
+    for module_path in ('coverage_test_py.py', 'coverage_test_pyx.pyx'):
+        assert any(module_path in line for line in lines), "'%s' not found in coverage report:\n\n%s" % (
+            module_path, stdout)
+
+    files = {}
+    line_iter = iter(lines)
+    for line in line_iter:
+        if line.startswith('---'):
+            break
+    extend = [''] * 2
+    for line in line_iter:
+        if not line or line.startswith('---'):
+            continue
+        name, statements, missed, covered, _missing = (line.split(None, 4) + extend)[:5]
+        missing = []
+        for start, end in re.findall('([0-9]+)(?:-([0-9]+))?', _missing):
+            if end:
+                missing.extend(range(int(start), int(end) + 1))
+            else:
+                missing.append(int(start))
+        files[os.path.basename(name)] = (statements, missed, covered, missing)
+
+    pyx_missing = files['coverage_test_pyx.pyx'][-1]
+    assert 5 not in pyx_missing, pyx_missing
+    assert 13 not in pyx_missing, pyx_missing
+    assert 24 not in pyx_missing, pyx_missing
+    assert 28 not in pyx_missing, pyx_missing
+    assert 18 in pyx_missing, pyx_missing
+
+    py_missing = files['coverage_test_py.py'][-1]
+    assert 5 not in py_missing, py_missing
+    assert 10 in py_missing, py_missing
+
+
+def run_xml_report():
+    stdout = run_coverage_command('xml', '-o', '-')
+    import xml.etree.ElementTree as etree
+    data = etree.fromstring(stdout)
+    filenames = [module.get('filename').replace('\\', '/') for module in data.iterfind('.//class')]
+    assert 'pkg/coverage_test_pyx.pyx' in filenames, filenames
+    assert 'pkg/coverage_test_py.py' in filenames, filenames
+    assert not any('_shared' in name for name in filenames), filenames
+
+
+if __name__ == '__main__':
+    run_report()
+    run_xml_report()
