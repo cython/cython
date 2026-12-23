@@ -269,7 +269,7 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
             entry.type.module_name = self.full_module_name
             entry.type.scope.directives["internal"] = internalise_c_class_entries
 
-        self.scope.merge_in(scope)
+        self.scope.merge_in(scope, merge_entries=False)
 
     def with_compiler_directives(self):
         # When merging a utility code module into the user code we need to preserve
