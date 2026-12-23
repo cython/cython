@@ -53,6 +53,10 @@ Bugs fixed
 * Some concurrency and cleanup issues were resolved for the compilation cache.
   Patch by Vyas Ramasubramani.  (Github issue :issue:`8108`)
 
+* ``__get__()`` methods of extension types can declare the ``owner`` argument as optional
+  (``def __get__(self, instance, owner=None)``), as in Python.
+  (Github issue :issue:`6527`)
+
 Other changes
 -------------
 
