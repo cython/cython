@@ -3343,6 +3343,10 @@ class AutoCpdefFunctionDefinitions(CythonTransform):
             node = node.as_cfunction(scope=self.scope)
         return node
 
+    def visit_PyClassDefNode(self, node):
+        # methods of regular Python classes cannot be cpdef functions
+        return node
+
     def visit_CClassDefNode(self, node, pxd_def=None):
         if pxd_def is None:
             pxd_def = self.scope.lookup(node.class_name)
