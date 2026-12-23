@@ -161,6 +161,8 @@ static void __Pyx_RaiseMappingExpectedError(PyObject* arg); /*proto*/
 //@requires: ObjectHandling.c::RaiseErrorWithObjectType
 
 static void __Pyx_RaiseMappingExpectedError(PyObject* arg) {
+    // The type name lookup in the Limited API must not run with the AttributeError set.
+    PyErr_Clear();
     __Pyx_RaiseTypeErrorWithObjectType(
         "'" __Pyx_FMT_TYPENAME "' object is not a mapping", arg);
 }
