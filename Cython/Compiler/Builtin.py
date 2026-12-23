@@ -751,12 +751,12 @@ def find_return_type_of_builtin_method(pos, env, builtin_type, method_name, args
             return return_type, False
     return PyrexTypes.py_object_type, True
 
-def _infer_iterator_item_type(arg_t):
-    if arg_t.supports_container_type:
-        return arg_t.infer_iterator_type()
-    elif arg_t.is_pystr_type:
+def _infer_iterator_item_type(iterable_type):
+    if iterable_type.supports_container_type:
+        return iterable_type.infer_iterator_type()
+    elif iterable_type.is_pystr_type:
         return PyrexTypes.c_py_ucs4_type
-    elif arg_t.is_pybytes_type:
+    elif iterable_type.is_pybytes_type:
         return PyrexTypes.c_uchar_type
     else:
         return PyrexTypes.py_object_type
