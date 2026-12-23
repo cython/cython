@@ -924,8 +924,9 @@ static PyObject *__Pyx_PyDict_FromMapping(PyObject *mapping, int reject_duplicat
     PyObject *result;
     int error;
 
-    if (__Pyx_PyAnyDict_Check(mapping))
+    if (__Pyx_PyAnyDict_Check(mapping)) {
         return __Pyx_PyObject_CallOneArg((PyObject*)&PyDict_Type, mapping);
+    }
 
     result = PyDict_New();
     if (unlikely(!result)) return NULL;
