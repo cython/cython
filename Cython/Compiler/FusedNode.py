@@ -29,8 +29,10 @@ class FusedCFuncDefNode(StatListNode):
     resulting_fused_function  PyCFunction for the fused DefNode that delegates
                               to specializations
     fused_func_assignment   Assignment of the fused function to the function name
-    defaults_tuple          TupleNode of defaults (letting PyCFunctionNode build
-                            defaults would result in many different tuples)
+    defaults_tuple          TupleNode of positional defaults (letting
+                            PyCFunctionNode build defaults would result in
+                            many different tuples)
+    defaults_kwdict         DictNode of keyword-only defaults
     specialized_pycfuncs    List of synthesized pycfunction nodes for the
                             specializations
 
@@ -42,6 +44,7 @@ class FusedCFuncDefNode(StatListNode):
     fused_func_assignment = None
     py_func = None
     defaults_tuple = None
+    defaults_kwdict = None
     decorators = None
 
     child_attrs = StatListNode.child_attrs + [
@@ -589,6 +592,27 @@ class FusedCFuncDefNode(StatListNode):
         return normal_types, buffer_types, pythran_types, has_object_fallback
 
     def _unpack_argument(self, pyx_code, arg, arg_tuple_idx, min_positional_args, default_idx, env):
+        if arg.kw_only:
+            pyx_code.put_chunk(
+                f"""
+                    # PROCESSING ARGUMENT {arg_tuple_idx}
+                    if kwargs is not None and '{arg.name}' in <dict>kwargs:
+                        arg = (<dict>kwargs)['{arg.name}']
+                    else:
+                """
+            )
+            pyx_code.indent()
+            if arg.default:
+                pyx_code.putln(
+                    f"arg = (<dict>kwdefaults)['{arg.name}']")
+            else:
+                from .Code import UtilityCode
+                env.use_utility_code(
+                    UtilityCode.load_cached("FusedFunctionArgTypeError", "CythonFunction.c"))
+                pyx_code.putln(
+                    f'__Pyx_RaiseFusedFunctionArgTypeError("{arg.name}", {arg_tuple_idx}, {min_positional_args}, arg_count)')
+            pyx_code.dedent()
+            return
         pyx_code.put_chunk(
             f"""
                 # PROCESSING ARGUMENT {arg_tuple_idx}
@@ -615,8 +639,9 @@ class FusedCFuncDefNode(StatListNode):
         """
         This creates the function that is indexable from Python and does
         runtime dispatch based on the argument types. The function gets the
-        arg tuple and kwargs dict (or None) and the defaults tuple
-        as arguments from the Binding Fused Function's tp_call.
+        arg tuple, kwargs dict (or None), defaults tuple (or None), and
+        kwdefaults dict (or None) as arguments from the Binding Fused
+        Function's tp_call.
         """
         from . import TreeFragment, Code, UtilityCode
 
@@ -646,7 +671,7 @@ class FusedCFuncDefNode(StatListNode):
 
         pyx_code.put_chunk(
             """
-                def __pyx_fused_cpdef(signatures, args, kwargs, defaults, _fused_sigindex={}):
+                def __pyx_fused_cpdef(signatures, args, kwargs, defaults, kwdefaults, _fused_sigindex={}):
                     # FIXME: use a typed signature - currently fails badly because
                     #        default arguments inherit the types we specify here!
 
@@ -743,7 +768,7 @@ class FusedCFuncDefNode(StatListNode):
                 all_buffer_types.update(buffer_types)
                 all_buffer_types.update(ty.org_buffer for ty in pythran_types)
 
-            if arg.default:
+            if arg.default and not arg.kw_only:
                 default_idx += 1
 
         if all_buffer_types:
@@ -886,17 +911,38 @@ class FusedCFuncDefNode(StatListNode):
                             arg.default = CloneNode(default).analyse_expressions(env).coerce_to(arg.type, env)
 
         if self.py_func:
-            args = [CloneNode(default) for default in defaults if default]
-            self.defaults_tuple = TupleNode(self.pos, args=args)
-            self.defaults_tuple = self.defaults_tuple.analyse_types(env, skip_children=True).coerce_to_pyobject(env)
-            self.defaults_tuple = ProxyNode(self.defaults_tuple)
+            pos_defaults = [
+                CloneNode(default)
+                for arg, default in zip(self.node.args, defaults)
+                if default and not arg.kw_only
+            ]
+            if pos_defaults:
+                self.defaults_tuple = TupleNode(self.pos, args=pos_defaults)
+                self.defaults_tuple = self.defaults_tuple.analyse_types(env, skip_children=True).coerce_to_pyobject(env)
+                self.defaults_tuple = ProxyNode(self.defaults_tuple)
+
+            kw_defaults = [
+                ExprNodes.DictItemNode(
+                    arg.pos,
+                    key=ExprNodes.IdentifierStringNode(arg.pos, value=arg.name),
+                    value=CloneNode(default))
+                for arg, default in zip(self.node.args, defaults)
+                if default and arg.kw_only
+            ]
+            if kw_defaults:
+                self.defaults_kwdict = ExprNodes.DictNode(self.pos, key_value_pairs=kw_defaults)
+                self.defaults_kwdict = self.defaults_kwdict.analyse_types(env).coerce_to_pyobject(env)
+                self.defaults_kwdict = ProxyNode(self.defaults_kwdict)
 
             fused_func = self.resulting_fused_function.arg
-            fused_func.defaults_tuple = CloneNode(self.defaults_tuple)
+            fused_func.defaults_tuple = CloneNode(self.defaults_tuple) if self.defaults_tuple else None
+            if self.defaults_kwdict:
+                fused_func.defaults_kwdict = CloneNode(self.defaults_kwdict)
 
             for i, pycfunc in enumerate(self.specialized_pycfuncs):
                 pycfunc = self.specialized_pycfuncs[i] = pycfunc.analyse_types(env)
-                pycfunc.defaults_tuple = CloneNode(self.defaults_tuple)
+                pycfunc.defaults_tuple = CloneNode(self.defaults_tuple) if self.defaults_tuple else None
+                pycfunc.defaults_kwdict = CloneNode(self.defaults_kwdict) if self.defaults_kwdict else None
         return self
 
     def synthesize_defnodes(self, nodes):
@@ -943,7 +989,10 @@ class FusedCFuncDefNode(StatListNode):
                 default.generate_evaluation_code(code)
 
         if self.py_func:
-            self.defaults_tuple.generate_evaluation_code(code)
+            if self.defaults_tuple:
+                self.defaults_tuple.generate_evaluation_code(code)
+            if self.defaults_kwdict:
+                self.defaults_kwdict.generate_evaluation_code(code)
 
         super().generate_execution_code(code)
 
@@ -965,8 +1014,12 @@ class FusedCFuncDefNode(StatListNode):
             # Dispose of results
             fused_func.generate_disposal_code(code)
             fused_func.free_temps(code)
-            self.defaults_tuple.generate_disposal_code(code)
-            self.defaults_tuple.free_temps(code)
+            if self.defaults_tuple:
+                self.defaults_tuple.generate_disposal_code(code)
+                self.defaults_tuple.free_temps(code)
+            if self.defaults_kwdict:
+                self.defaults_kwdict.generate_disposal_code(code)
+                self.defaults_kwdict.free_temps(code)
 
         for default in self.defaults:
             if default is not None:

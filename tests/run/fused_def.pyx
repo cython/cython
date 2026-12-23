@@ -523,3 +523,129 @@ def test_signature(cython.floating arg1, cython.floating arg2):
     >>> list(parameters.keys())
     ['arg1', 'arg2']
     """
+
+
+_kw_default_obj = object()
+
+
+def kwonly_default_only(cython.integral fused, *, kwarg=None):
+    """
+    Test fused function with keyword-only default argument (GH-4697).
+    >>> kwonly_default_only.__defaults__ is None
+    True
+    >>> kwonly_default_only.__kwdefaults__
+    {'kwarg': None}
+    >>> kwonly_default_only[int].__defaults__ is None
+    True
+    >>> kwonly_default_only[int].__kwdefaults__
+    {'kwarg': None}
+    >>> str(inspect.signature(kwonly_default_only))
+    '(fused, *, kwarg=None)'
+    >>> str(inspect.signature(kwonly_default_only[int]))
+    '(fused, *, kwarg=None)'
+    >>> kwonly_default_only(1)
+    (1, None)
+    >>> kwonly_default_only(1, kwarg=5)
+    (1, 5)
+    >>> kwonly_default_only()  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+    TypeError: ...
+    """
+    return (fused, kwarg)
+
+
+def mixed_kwonly_defaults(cython.integral a, b=1, *, c=2, cython.floating d=3.0):
+    """
+    >>> mixed_kwonly_defaults.__defaults__
+    (1,)
+    >>> mixed_kwonly_defaults.__kwdefaults__
+    {'c': 2, 'd': 3.0}
+    >>> mixed_kwonly_defaults[int, float].__defaults__
+    (1,)
+    >>> mixed_kwonly_defaults[int, float].__kwdefaults__
+    {'c': 2, 'd': 3.0}
+    >>> str(inspect.signature(mixed_kwonly_defaults))
+    '(a, b=1, *, c=2, d=3.0)'
+    >>> mixed_kwonly_defaults(10)
+    (10, 1, 2, 3.0)
+    >>> mixed_kwonly_defaults(10, 20, c=30, d=4.5)
+    (10, 20, 30, 4.5)
+    >>> mixed_kwonly_defaults(10, 20, 30)  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+    TypeError: ...
+    """
+    return (a, b, c, d)
+
+
+def dynamic_kwonly_default(cython.integral a, *, kw=_kw_default_obj):
+    """
+    >>> dynamic_kwonly_default.__defaults__ is None
+    True
+    >>> dynamic_kwonly_default.__kwdefaults__['kw'] is _kw_default_obj
+    True
+    >>> dynamic_kwonly_default[int].__defaults__ is None
+    True
+    >>> dynamic_kwonly_default[int].__kwdefaults__['kw'] is _kw_default_obj
+    True
+    >>> dynamic_kwonly_default(1)[1] is _kw_default_obj
+    True
+    >>> dynamic_kwonly_default[int](1)[1] is _kw_default_obj
+    True
+    >>> dynamic_kwonly_default(1, kw=42)
+    (1, 42)
+    """
+    return (a, kw)
+
+
+class PyKwonlyMethod:
+    """
+    >>> PyKwonlyMethod.m.__defaults__ is None
+    True
+    >>> PyKwonlyMethod.m.__kwdefaults__
+    {'kwarg': 10}
+    >>> PyKwonlyMethod().m.__defaults__ is None
+    True
+    >>> PyKwonlyMethod().m.__kwdefaults__
+    {'kwarg': 10}
+    >>> PyKwonlyMethod().m(3)
+    (3, 10)
+    """
+    def m(self, cython.integral x, *, kwarg=10):
+        return (x, kwarg)
+
+
+cdef class ExtKwonlyMethod:
+    """
+    >>> ExtKwonlyMethod.m.__defaults__ is None
+    True
+    >>> ExtKwonlyMethod.m.__kwdefaults__
+    {'kwarg': 10}
+    >>> ExtKwonlyMethod().m.__defaults__ is None
+    True
+    >>> ExtKwonlyMethod().m.__kwdefaults__
+    {'kwarg': 10}
+    >>> ExtKwonlyMethod().m(3)
+    (3, 10)
+    >>> ExtKwonlyMethod.sm.__defaults__ is None
+    True
+    >>> ExtKwonlyMethod.sm.__kwdefaults__
+    {'kwarg': 20}
+    >>> ExtKwonlyMethod.sm(4)
+    (4, 20)
+    >>> ExtKwonlyMethod.cm.__defaults__ is None
+    True
+    >>> ExtKwonlyMethod.cm.__kwdefaults__
+    {'kwarg': 30}
+    >>> ExtKwonlyMethod.cm(5)
+    (5, 30)
+    """
+    def m(self, cython.integral x, *, kwarg=10):
+        return (x, kwarg)
+
+    @staticmethod
+    def sm(cython.integral x, *, kwarg=20):
+        return (x, kwarg)
+
+    @classmethod
+    def cm(cls, cython.integral x, *, kwarg=30):
+        return (x, kwarg)
