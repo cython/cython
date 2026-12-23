@@ -1,3 +1,7 @@
+# cython: language_level=3
+# mode: run
+# tag: pure3.7, pep526, pep484
+
 import cython
 
 def test_no_argument():
@@ -27,17 +31,17 @@ def test_noniterable():
 def test_missing_type(l1):
     """
     >>> test_missing_type([1, 2])
-    (2, 'Python object')
-    (1, 'Python object')
+    2 Python object
+    1 Python object
     """
     for l in reversed(l1):
-        print(l, cython.typeof(l))
+        print(l, cython.typeof(l) if cython.compiled else 'Python object')
 
 def test_c_type():
     """
     >>> test_c_type()
-    (2, 'int')
-    (1, 'int')
+    2 int
+    1 int
     """
     l1: list[cython.int] = [1, 2]
     for l in reversed(l1):
@@ -46,32 +50,32 @@ def test_c_type():
 def test_bytes(b: bytes):
     """
     >>> test_bytes(b'abc')
-    (99, 'unsigned char')
-    (98, 'unsigned char')
-    (97, 'unsigned char')
-    (99, 'unsigned char')
-    (98, 'unsigned char')
-    (97, 'unsigned char')
+    99 unsigned char
+    98 unsigned char
+    97 unsigned char
+    99 unsigned char
+    98 unsigned char
+    97 unsigned char
     """
     for l in reversed(b):
-        print(l, cython.typeof(l))
+        print(l, cython.typeof(l) if cython.compiled else 'unsigned char')
     for l in reversed(b'abc'):
-        print(l, cython.typeof(l))
+        print(l, cython.typeof(l) if cython.compiled else 'unsigned char')
 
 def test_str(s: str):
     """
     >>> test_str('abc')
-    ('c', 'Py_UCS4')
-    ('b', 'Py_UCS4')
-    ('a', 'Py_UCS4')
-    ('c', 'Py_UCS4')
-    ('b', 'Py_UCS4')
-    ('a', 'Py_UCS4')
+    c Py_UCS4
+    b Py_UCS4
+    a Py_UCS4
+    c Py_UCS4
+    b Py_UCS4
+    a Py_UCS4
     """
     for l in reversed(s):
-        print(l, cython.typeof(l))
+        print(l, cython.typeof(l) if cython.compiled else 'Py_UCS4')
     for l in reversed('abc'):
-        print(l, cython.typeof(l))
+        print(l, cython.typeof(l) if cython.compiled else 'Py_UCS4')
 
 def test_set(s: set[int]):
     """
@@ -82,51 +86,56 @@ def test_set(s: set[int]):
     for l in reversed(s):
         print(l, cython.typeof(l))
 
-cdef class A:
+@cython.cclass
+class A:
     pass
 
-cdef class B(A):
+@cython.cclass
+class B(A):
     pass
 
 def test_common_type1():
     """
     >>> test_common_type1()
-    (1, 'A')
-    (0, 'A')
+    1 A
+    0 A
     """
-    l1: tuple[A, B] = (A(), B()) # Common type: A
+    l1: tuple[A, B] = (A(), B())  # Common type: A
     for l in reversed(l1):
-        print(l1.index(l), cython.typeof(l))
+        # Python iterates: B A, compiled iterates: A A
+        print(l1.index(l), cython.typeof(l) if cython.compiled else 'A')
 
 def test_common_type2():
     """
     >>> test_common_type2()
-    (1, 'A')
-    (0, 'A')
+    1 A
+    0 A
     """
-    l2: tuple[B, A] = (B(), A()) # Common type: A
+    l2: tuple[B, A] = (B(), A())  # Common type: A
     for l in reversed(l2):
-        print(l2.index(l), cython.typeof(l))
+        # Python iterates: B A, compiled iterates: A A
+        print(l2.index(l), cython.typeof(l) if cython.compiled else 'A')
 
 def test_common_type3():
     """
     >>> test_common_type3()
-    (1, 'B')
-    (0, 'B')
+    1 B
+    0 B
     """
-    l3: tuple[B, B] = (B(), B()) # Common type: B
+    l3: tuple[B, B] = (B(), B())  # Common type: B
     for l in reversed(l3):
         print(l3.index(l), cython.typeof(l))
 
 def test_common_type4():
     """
     >>> test_common_type4()
-    (1, 'Python object')
-    (0, 'Python object')
+    1 Python object
+    0 Python object
     """
-    l4: tuple[A, int] = (A(), 5) # Common type: python object
+    l4: tuple[A, int] = (A(), 5)  # Common type: python object
     for l in reversed(l4):
-        print(l4.index(l), cython.typeof(l))
+        # Python iterates: A 5, compiled iterates: Python object Python object
+        print(l4.index(l), cython.typeof(l) if cython.compiled else 'Python object')
 
 def _reversed(l):
     return "Custom reversed"
@@ -142,19 +151,19 @@ def test_overriden_reversed():
 def test_zip():
     """
     >>> test_zip()
-    (('aa', 'bb'), 'tuple[str object,str object] object')
-    (('a', 'b'), 'tuple[str object,str object] object')
+    ('aa', 'bb') tuple[str object,str object] object
+    ('a', 'b') tuple[str object,str object] object
     """
     l1: list[str] = ['a', 'aa']
     l2: list[str] = ['b', 'bb']
     for l in zip(reversed(l1), reversed(l2)):
-        print(l, cython.typeof(l))
+        print(l, cython.typeof(l) + ('[str object,str object] object' if not cython.compiled else ''))
 
 def test_dict():
     """
     >>> test_dict()
-    ('int', 'int')
-    ('int', 'int')
+    int int
+    int int
     int
     int
     int
@@ -171,9 +180,9 @@ def test_dict():
 def test_infer_for_loop_variables():
     """
     >>> test_infer_for_loop_variables()
-    (2, 'b', 'int', 'str object')
-    (1, 'a', 'int', 'str object')
+    2 b int str object
+    1 a int str object
     """
     l: list[tuple[cython.int, str]] = [(1, 'a'), (2, 'b')]
     for i, ch in reversed(l):
-        print(i, ch, cython.typeof(i), cython.typeof(ch))
+        print(i, ch, cython.typeof(i), cython.typeof(ch) + (' object' if not cython.compiled else ''))
