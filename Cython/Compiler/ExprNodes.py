@@ -14384,6 +14384,9 @@ class CmpNode:
             # fall back to generic type compatibility tests
             if type1.is_ctuple or type2.is_ctuple:
                 new_common_type = py_object_type
+            elif type1.is_memoryviewslice and type2.is_memoryviewslice:
+                self.invalid_types_error(operand1, op, operand2)
+                new_common_type = error_type
             elif type1 == type2:
                 new_common_type = type1
             elif type1.is_pyobject or type2.is_pyobject:
