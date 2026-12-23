@@ -2095,10 +2095,16 @@ class NewExprNode(AtomicExprNode):
         type = self.cppclass.analyse_as_type(env)
         if type is None or not type.is_cpp_class:
             error(self.pos, "new operator can only be applied to a C++ class")
+            self.class_type = error_type
             self.type = error_type
-            return
+            return self.type
         self.cpp_check(env)
         constructor = type.get_constructor(self.pos)
+        if not constructor:
+            error(self.pos, "Cannot construct incomplete type '%s'" % type)
+            self.class_type = error_type
+            self.type = error_type
+            return self.type
         self.class_type = type
         self.entry = constructor
         self.type = constructor.type
@@ -6378,16 +6384,18 @@ class CallNode(ExprNode):
                 # than crashing on the missing attribute below.
                 return None
             self.args = [ arg.analyse_types(env) for arg in args ]
-            constructor = type.scope.lookup("<init>")
+            constructor = type.get_constructor(self.function.pos)
             if not constructor:
-                error(self.function.pos, "no constructor found for C++  type '%s'" % self.function.name)
+                error(self.function.pos, "Cannot construct incomplete type '%s'" % type)
+                self.function.type = error_type
                 self.type = error_type
                 return self
             self.function = RawCNameExprNode(self.function.pos, constructor.type)
             self.function.entry = constructor
             self.function.set_cname(type.empty_declaration_code())
             self.analyse_c_function_call(env)
-            self.type = type
+            if not self.type.is_error:
+                self.type = type
             return self
 
     def function_type(self):
