@@ -1,0 +1,86 @@
+# mode: run
+# tag: cpp
+
+PYTHON setup.py build_ext --inplace
+PYTHON test.py
+
+######## setup.py ########
+
+from setuptools import Extension, setup
+from Cython.Build import cythonize
+
+setup(
+    ext_modules=cythonize([
+        Extension("cpp_mod", ["cpp_mod.pyx", "helper_cpp.cpp"], language="c++"),
+        Extension("c_mod", ["c_mod.pyx", "helper_c.c"]),
+        Extension("pxd_mod", ["pxd_mod.pyx", "helper_c.c"]),
+        Extension("cimport_unused", ["cimport_unused.pyx"]),
+    ]),
+)
+
+######## helper_cpp.cpp ########
+
+static int cpp_called = 0;
+
+void bump_cpp() {
+    cpp_called += 1;
+}
+
+int get_cpp_called() {
+    return cpp_called;
+}
+
+int add_cpp(int a, int b) {
+    return a + b;
+}
+
+######## cpp_mod.pyx ########
+
+# distutils: language = c++
+
+cpdef extern void bump_cpp()
+cpdef extern int get_cpp_called()
+cpdef extern int py_add_cpp "add_cpp"(int a, int b)
+
+######## helper_c.c ########
+
+int add_c(int a, int b) {
+    return a + b;
+}
+
+int add_pxd(int a, int b) {
+    return a + b + 10;
+}
+
+######## c_mod.pyx ########
+
+cpdef extern int add_c(int a, int b)
+
+######## pxd_mod.pxd ########
+
+cpdef extern int add_pxd(int a, int b)
+
+######## pxd_mod.pyx ########
+
+######## cimport_unused.pyx ########
+
+cimport pxd_mod
+
+def check():
+    return 42
+
+######## test.py ########
+
+import cpp_mod
+import c_mod
+import pxd_mod
+import cimport_unused
+
+assert cpp_mod.get_cpp_called() == 0
+cpp_mod.bump_cpp()
+assert cpp_mod.get_cpp_called() == 1
+assert cpp_mod.py_add_cpp(2, 3) == 5
+
+assert c_mod.add_c(4, 5) == 9
+assert pxd_mod.add_pxd(4, 5) == 19
+assert cimport_unused.check() == 42
