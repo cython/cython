@@ -7889,10 +7889,11 @@ class MergedDictNode(ExprNode):
         if not item.type.is_pydict_type:
             code.putln('} else {')
             code.globalstate.use_utility_code(UtilityCode.load_cached(
-                "PyObjectCallOneArg", "ObjectHandling.c"))
-            code.putln("%s = __Pyx_PyObject_CallOneArg((PyObject*)&PyDict_Type, %s); %s" % (
+                "DictFromMapping", "FunctionArguments.c"))
+            code.putln("%s = __Pyx_PyDict_FromMapping(%s, %d); %s" % (
                 self.result(),
                 item.py_result(),
+                self.reject_duplicates,
                 code.error_goto_if_null(self.result(), self.pos)))
             self.generate_gotref(code)
             item.generate_disposal_code(code)
