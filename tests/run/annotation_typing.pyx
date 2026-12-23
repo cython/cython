@@ -550,6 +550,53 @@ def default_dict_annotation_typing_disabled():
     return [counts for _, counts in values.items()]
 
 
+def optional_sequence_item_inference(
+    total_size: float | None = None,
+    min_last_access: float | None = None,
+    max_object_size: float | None = None,
+):
+    """
+    The generator's loop variable must be able to hold ``None``.
+
+    >>> optional_sequence_item_inference()
+    0
+    >>> optional_sequence_item_inference(1.0)
+    1
+    >>> optional_sequence_item_inference(1.0, 2.0)
+    2
+    >>> optional_sequence_item_inference(None, None, 3.0)
+    1
+    """
+    return sum(
+        1 for x in (total_size, min_last_access, max_object_size) if x is not None
+    )
+
+
+def optional_bool_sequence_items(a: bool | None, b: bool | None):
+    """
+    ``None`` must not be coerced to ``False``.
+
+    >>> optional_bool_sequence_items(None, True)
+    [None, True]
+    """
+    items = []
+    for item in (a, b):
+        items.append(item)
+    return items
+
+
+def optional_bool_sequence_items_with_none(a: bool | None, b: bool):
+    """
+    >>> optional_bool_sequence_items_with_none(None, True)
+    [None, True, None]
+    """
+    items = []
+    for item in (a, b, None):
+        items.append(item)
+    assert typeof(item) == 'bool object', typeof(item)
+    return items
+
+
 _WARNINGS = """
 15:32: Strings should no longer be used for type declarations. Use 'cython.int' etc. directly.
 15:47: Dicts should no longer be used as type annotations. Use 'cython.int' etc. directly.
