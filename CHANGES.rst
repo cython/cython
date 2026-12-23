@@ -100,6 +100,33 @@ Other changes
 -------------
 
 
+3.3.3 (202?-??-??)
+==================
+
+* Directly unpacking a sliced container with non-constant start index could crash Cython.
+  Patch by Sungmin Park.  (Github issue :issue:`8122`)
+
+* After invalid numeric C operations, type inference could crash the compiler.
+  Patch by Syogo-Suganoya.  (Github issue :issue:`6724`)
+
+* Using generator expressions in ``cpdef`` functions could crash Cython instead of reporting an error.
+  Patch by jay23606.  (Github issue :issue:`7196`)
+
+* Leaving a critical section or lock context manager with ``break``, ``continue`` or ``return``
+  could leak the arguments passed into the context manager.
+  Patch by Pierre-Yves Le Borgne.  (Github issue :issue:`8156`)
+
+* For large index numbers, implementing ``__getitem__``, ``__setitem__`` or ``__delitem__``
+  could pass them though ``Py_ssize_t`` even though the declared argument type would have accepted them.
+  (Github issue :issue:`8211`)
+
+* ``cython.typeof(cython.cast(…))`` failed to report the correct type from the cast.
+  Patch by vinilpolepalli.  (Github issue :issue:`7366`)
+
+* ``__weakrefoffset__`` was ignored for Cython functions in non-vectorcall Limited API versions.
+  (Github issue :issue:`8204`)
+
+
 3.3.2 (2026-11-25)
 ==================
 
