@@ -8081,19 +8081,26 @@ class ForFromStatNode(LoopNode, StatNode):
             loopvar_name = code.funcstate.allocate_temp(loopvar_type, False)
         else:
             loopvar_name = self.loopvar_node.result()
+        bound2_type = self.bound2.ctype()
+        bound2_result = self.bound2.result()
+        if (loopvar_type.is_int and not loopvar_type.signed
+                and bound2_type.is_int and bound2_type.signed
+                and loopvar_type.rank >= PyrexTypes.c_uint_type.rank
+                and bound2_type.rank <= loopvar_type.rank):
+            bound2_result = loopvar_type.cast_code(bound2_result)
         if loopvar_type.is_int and not loopvar_type.signed and self.relation2[0] == '>':
             # Handle the case where the endpoint of an unsigned int iteration
             # is within step of 0.
             code.putln("for (%s = %s%s + %s; %s %s %s + %s; ) { %s%s;" % (
                 loopvar_name,
                 self.bound1.result(), offset, step,
-                loopvar_name, self.relation2, self.bound2.result(), step,
+                loopvar_name, self.relation2, bound2_result, step,
                 loopvar_name, incop))
         else:
             code.putln("for (%s = %s%s; %s %s %s; %s%s) {" % (
                 loopvar_name,
                 self.bound1.result(), offset,
-                loopvar_name, self.relation2, self.bound2.result(),
+                loopvar_name, self.relation2, bound2_result,
                 loopvar_name, incop))
 
         coerced_loopvar_node = self.py_loopvar_node
