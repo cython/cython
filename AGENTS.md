@@ -85,7 +85,7 @@ They use the `# mode:` tag to determine their mode of execution.
 
 ```python
 # mode: error
-# tag: listcomp
+# tag: assignment
 
 cdef int x = "not an int"
 
@@ -98,20 +98,29 @@ _ERRORS = """
 
 - Tag comments such as `# tag: listcomp` add category information and can be used to select sets of tests
   with `tag:<name>`.
-- Valid tags are defined in `<TBD: location of tag definitions>`. Check there before inventing a new tag.
+- Tag comments only occur at the top of the file, in the first comment block.
+  They should be placed in the line after `# mode:`.
+- Use tag names that describe the Python/Cython language feature under test.
+- Avoid making up new tag names if one already exists.
 - Some tags name dependencies, such as `numpy` or `cpp17`. A test with these tags is excluded automatically
-  if the dependency is missing. For example, `# tag: numpy, cpp17` requires the `numpy` package and a C
+  if the dependency is missing. For example, `# tag: numpy, cpp17` requires the `numpy` package and a C++
   compiler with C++17 support, and the test is skipped if either is unavailable.
+  These dependency tags are listed as keys in the `EXT_EXTRAS` and `TAG_EXCLUDERS` dicts in `runtests.py`.
+- If there is a related issue tracker ticket, the test module should refer to it via a tag with the prefix
+  `gh` followed by the ticket number, for example `gh1234` for https://github.com/cython/cython/issues/1234.
 
-### Ticket references
+The current list of tags in use can be found with the following command:
 
-- Test modules can refer to a related ticket in the issue tracker with the prefix `gh` followed by the
-  ticket number, for example `gh1234` for https://github.com/cython/cython/issues/1234.
+```
+  head -q -n 4 -- tests/*/*.* docs/examples/*/*/*.* | \
+    sed -n '/^#[[:space:]]tag:/{s/^#[[:space:]]tag:[[:space:]]*//; s/[[:space:]]*$//; s/[[:space:]]*,[[:space:]]*/\n/g; p}' | \
+    sort -u
+```
 
 ### Efficiency
 
 Compiling test modules is costly. Keep multiple related tests in a single module so it is compiled
-once and all of its tests run together. Do not create a new test file if a related test file
+once and all of its tests run together. Do not create a new test file if a semantically related test file
 already exists that can be extended.
 
 ### Source tree tests
