@@ -798,10 +798,9 @@ class MemoryViewSliceType(PyrexType):
         return hash(self.__class__) ^ hash(self.dtype) ^ hash(tuple(self.axes))
 
     def __eq__(self, other):
-        if isinstance(other, BaseType):
-            return self.same_as_resolved_type(other)
-        else:
-            return False
+        if isinstance(other, MemoryViewSliceType):
+            return self.dtype == other.dtype and self.axes == other.axes
+        return False
 
     def __ne__(self, other):
         # TODO drop when Python2 is dropped
@@ -2309,12 +2308,25 @@ class CQualifierType(BaseType):
 
     def __init__(self, base_type, is_const=False, is_volatile=False, is_restrict=False):
         self.cv_base_type = base_type
-        self.is_const = is_const
-        self.is_volatile = is_volatile
-        self.is_restrict = is_restrict
+        self.is_const = bool(is_const)
+        self.is_volatile = bool(is_volatile)
+        self.is_restrict = bool(is_restrict)
         if base_type.has_attributes and base_type.scope is not None:
             from .Symtab import CQualifierScope
-            self.scope = CQualifierScope(base_type.scope, is_const, is_volatile)
+            self.scope = CQualifierScope(base_type.scope, self.is_const, self.is_volatile)
+
+    def __eq__(self, other):
+        if isinstance(other, CQualifierType):
+            return (
+                self.is_const == other.is_const and
+                self.is_volatile == other.is_volatile and
+                self.is_restrict == other.is_restrict and
+                self.cv_base_type == other.cv_base_type
+            )
+        return NotImplemented
+
+    def __hash__(self):
+        return hash((self.cv_base_type, self.is_const, self.is_volatile, self.is_restrict))
 
     def cv_string(self, for_display=0):
         cvstring = ""
@@ -3272,7 +3284,7 @@ class CArrayType(CPointerBaseType):
 
     def __eq__(self, other):
         if isinstance(other, CType) and other.is_array and self.size == other.size:
-            return self.base_type.same_as(other.base_type)
+            return self.base_type == other.base_type
         return False
 
     def __hash__(self):
@@ -3421,7 +3433,7 @@ class CPtrType(CPointerBaseType):
 
     def __eq__(self, other):
         if isinstance(other, CType) and other.is_ptr:
-            return self.base_type.same_as(other.base_type)
+            return self.base_type == other.base_type
         return False
 
     def __ne__(self, other):
