@@ -841,6 +841,8 @@ builtin_scope = BuiltinScope()
 def init_builtin_funcs():
     for bf in builtin_function_table:
         bf.declare_in_scope(builtin_scope)
+    # When "globals" is not called, use the builtin function.
+    builtin_scope.lookup_here('__Pyx_Globals').as_variable.name = EncodedString('globals')
 
 builtin_types = {}
 
