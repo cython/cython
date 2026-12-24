@@ -4,11 +4,12 @@
 
 import cython
 
+# pypy has different TypeError message
 def test_no_argument():
     """
-    >>> test_no_argument()
+    >>> test_no_argument()  # doctest: +ELLIPSIS
     Traceback (most recent call last):
-    TypeError: reversed expected 1 argument, got 0
+    TypeError: ...
     """
     reversed()
 
@@ -19,11 +20,12 @@ def test_empty():
     for l in reversed(()):
         print(l, cython.typeof(l))
 
+# pypy has different TypeError message
 def test_noniterable():
     """
-    >>> test_noniterable()
+    >>> test_noniterable()  # doctest: +ELLIPSIS
     Traceback (most recent call last):
-    TypeError: 'int' object is not reversible
+    TypeError: ...
     """
     for l in reversed(1):
         print(l, cython.typeof(l))
@@ -77,11 +79,12 @@ def test_str(s: str):
     for l in reversed('abc'):
         print(l, cython.typeof(l) if cython.compiled else 'Py_UCS4')
 
+# pypy has different TypeError message
 def test_set(s: set[int]):
     """
-    >>> test_set(set({1, 2, 3}))
+    >>> test_set(set({1, 2, 3}))  # doctest: +ELLIPSIS
     Traceback (most recent call last):
-    TypeError: 'set' object is not reversible
+    TypeError: ...
     """
     for l in reversed(s):
         print(l, cython.typeof(l))
