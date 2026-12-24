@@ -483,14 +483,24 @@ def unpack_dict_simple(it):
     >>> d == {} or d
     True
 
+    >>> # The same in plain Python, to notice when it changes.
+    >>> {**[]}
+    Traceback (most recent call last):
+    TypeError: 'list' object is not a mapping
     >>> d = unpack_dict_simple([])
     Traceback (most recent call last):
     TypeError: 'list' object is not a mapping
 
+    >>> {**set()}
+    Traceback (most recent call last):
+    TypeError: 'set' object is not a mapping
     >>> d = unpack_dict_simple(set())
     Traceback (most recent call last):
     TypeError: 'set' object is not a mapping
 
+    >>> {**Iter()}  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+    TypeError: '...Iter' object is not a mapping
     >>> d = unpack_dict_simple(Iter())  # doctest: +ELLIPSIS
     Traceback (most recent call last):
     TypeError: '...Iter' object is not a mapping

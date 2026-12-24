@@ -859,7 +859,8 @@ static int __Pyx_MergeKeywords_any(PyObject *kwdict, PyObject *source_mapping) {
     }
 
     while (1) {
-        result = __Pyx_dict_iter_next(iter, orig_length, &ppos, &key, NULL, NULL, source_is_dict);
+        // Dicts are handled in __Pyx_MergeKeywords_dict(), so "source_is_dict" is always 0 here.
+        result = __Pyx_dict_iter_next(iter, orig_length, &ppos, &key, NULL, NULL, 0);
         if (unlikely(result < 0)) goto bad;
         if (!result) break;
 
