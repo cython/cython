@@ -337,7 +337,13 @@ class MemoryViewSliceBufferEntry(Buffer.BufferEntry):
                 else:
                     util_name = "ToughSlice"
                     code.globalstate.use_utility_code(slice_memviewslice_utility)
-                    d['error_goto'] = code.error_goto(index.pos)
+                    # Out-of-range bounds are clamped, so only a zero step can fail. Using the error label
+                    # when it's not needed is costly: each thread of a parallel section then takes the GIL.
+                    # Only trust int constants: for a cast, the constant is a string of C code, which can be 0.
+                    step = index.step
+                    cannot_fail = step.is_none or (
+                        isinstance(step.constant_result, int) and step.constant_result != 0)
+                    d['error_goto'] = None if cannot_fail else code.error_goto(index.pos)
 
                 new_ndim += 1
             else:
@@ -878,6 +884,7 @@ slice_init_utility = load_memview_c_utility("MemviewSliceInit")
 memviewslice_declare_code = load_memview_c_utility("MemviewSliceStruct", context=template_context)
 copy_contents_new_utility = load_memview_c_utility("MemviewSliceCopy")
 slice_memviewslice_utility = load_memview_c_utility("SliceMemoryviewSlice")
+index_memviewslice_utility = load_memview_c_utility("IndexMemoryviewSlice")
 
 
 @Utils.cached_function
@@ -895,6 +902,7 @@ def _get_memoryview_utility_code():
                     overlapping_utility,
                     copy_contents_new_utility,
                     slice_memviewslice_utility,
+                    index_memviewslice_utility,
                     ],
             subinterpreters_incompatible_message=(
                 "Module is declared as 'subinterpreters_compatible' "

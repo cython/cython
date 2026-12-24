@@ -13,7 +13,7 @@ from cpython.ref cimport Py_INCREF, Py_DECREF, Py_CLEAR, Py_REFCNT
 cimport cython
 from cython cimport view
 from cython.view cimport array
-from cython.parallel cimport prange, parallel
+from cython.parallel cimport prange, parallel, threadid
 
 from functools import wraps
 import gc
@@ -40,6 +40,13 @@ def testcase(func):
             gc.collect()
 
     return wrapper
+
+
+def testcase_no_pypy(func):
+    func = testcase(func)
+    if hasattr(sys, "pypy_version_info"):
+        func.__doc__ = ""  # disable the tests
+    return func
 
 
 include "../buffers/mockbuffers.pxi"
@@ -2578,3 +2585,72 @@ def test_local_in_generator_expression(a, initialize, execute_now):
         return any(ai > 3 for ai in a_view)
     else:
         return (ai > 3 for ai in a_view)
+
+
+@testcase
+def test_zero_step(int[:] view, int step):
+    """
+    >>> A = IntMockBuffer("A", range(6), shape=(6,))
+    >>> test_zero_step(A, 0)
+    acquired A
+    literal: Step may not be zero (axis 0)
+    cast: Step may not be zero (axis 0)
+    variable: Step may not be zero (axis 0)
+    parallel: Step may not be zero (axis 0)
+    released A
+    >>> test_zero_step(A, 2)
+    acquired A
+    literal: Step may not be zero (axis 0)
+    cast: Step may not be zero (axis 0)
+    variable: 3
+    parallel: 3
+    released A
+    """
+    cdef int i
+    cdef Py_ssize_t size = 0
+    try:
+        print(f"literal: {view[::0].shape[0]}")
+    except ValueError as exc:
+        print(f"literal: {exc}")
+    try:
+        print(f"cast: {view[::<Py_ssize_t>0].shape[0]}")
+    except ValueError as exc:
+        print(f"cast: {exc}")
+    try:
+        print(f"variable: {view[::step].shape[0]}")
+    except ValueError as exc:
+        print(f"variable: {exc}")
+    try:
+        for i in prange(1, nogil=True):
+            size += view[::step].shape[0]
+        print(f"parallel: {size}")
+    except ValueError as exc:
+        print(f"parallel: {exc}")
+
+
+cdef extern from "Python.h":
+    void* PyGILState_GetThisThreadState() nogil
+
+
+# On PyPy, PyGILState_GetThisThreadState() never returns NULL.
+@testcase_no_pypy
+def test_parallel_slice_without_gil(int[:] view):
+    """
+    Only a zero step can make a slice fail. When the step can't be zero, the threads of a
+    parallel section must not take the GIL to prepare for an exception. If they did, the
+    worker threads would have a Python thread state during the section.
+
+    >>> A = IntMockBuffer("A", range(6), shape=(6,))
+    >>> test_parallel_slice_without_gil(A)
+    acquired A
+    released A
+    (0, 32)
+    """
+    cdef int i
+    cdef int n_workers_with_state = 0
+    cdef Py_ssize_t size = 0
+    for i in prange(4, nogil=True, num_threads=4, schedule='static'):
+        if threadid() != 0 and PyGILState_GetThisThreadState() != NULL:
+            n_workers_with_state += 1
+        size += view[i:i+2].shape[0] + view[1:5:2].shape[0] + view[3::-1].shape[0]
+    return n_workers_with_state, size
