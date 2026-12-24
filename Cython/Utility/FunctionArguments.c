@@ -161,6 +161,8 @@ static void __Pyx_RaiseMappingExpectedError(PyObject* arg); /*proto*/
 //@requires: ObjectHandling.c::RaiseErrorWithObjectType
 
 static void __Pyx_RaiseMappingExpectedError(PyObject* arg) {
+    // The type name lookup in the Limited API must not run with the AttributeError set.
+    PyErr_Clear();
     __Pyx_RaiseTypeErrorWithObjectType(
         "'" __Pyx_FMT_TYPENAME "' object is not a mapping", arg);
 }
@@ -776,6 +778,7 @@ static int __Pyx_MergeKeywords(PyObject *kwdict, PyObject *source_mapping); /*pr
 
 //////////////////// MergeKeywords ////////////////////
 //@requires: RaiseDoubleKeywords
+//@requires: RaiseMappingExpected
 //@requires: Optimize.c::dict_iter
 //@requires: ObjectHandling.c::OwnedDictNext
 //@requires: Synchronization.c::CriticalSections
@@ -848,29 +851,24 @@ static int __Pyx_MergeKeywords_any(PyObject *kwdict, PyObject *source_mapping) {
     int source_is_dict, result;
     Py_ssize_t orig_length, ppos = 0;
 
-    iter = __Pyx_dict_iterator(source_mapping, 0, PYIDENT("items"), &orig_length, &source_is_dict);
+    // Like CPython, read a mapping through "keys()" and "[key]".
+    iter = __Pyx_dict_iterator(source_mapping, 0, PYIDENT("keys"), &orig_length, &source_is_dict);
     if (unlikely(!iter)) {
-        // slow fallback: try converting to dict, then iterate
-        PyObject *args;
-        if (unlikely(!PyErr_ExceptionMatches(PyExc_AttributeError))) goto bad;
-        PyErr_Clear();
-        args = PyTuple_Pack(1, source_mapping);
-        if (likely(args)) {
-            PyObject *fallback = PyObject_Call((PyObject*)&PyDict_Type, args, NULL);
-            Py_DECREF(args);
-            if (likely(fallback)) {
-                result = __Pyx_MergeKeywords_dict(kwdict, fallback);
-                Py_DECREF(fallback);
-                return result;
-            }
-        }
+        if (PyErr_ExceptionMatches(PyExc_AttributeError)) __Pyx_RaiseMappingExpectedError(source_mapping);
         goto bad;
     }
 
     while (1) {
-        result = __Pyx_dict_iter_next(iter, orig_length, &ppos, &key, &value, NULL, source_is_dict);
+        // Dicts are handled in __Pyx_MergeKeywords_dict(), so "source_is_dict" is always 0 here.
+        result = __Pyx_dict_iter_next(iter, orig_length, &ppos, &key, NULL, NULL, 0);
         if (unlikely(result < 0)) goto bad;
         if (!result) break;
+
+        value = PyObject_GetItem(source_mapping, key);
+        if (unlikely(!value)) {
+            Py_DECREF(key);
+            goto bad;
+        }
 
     #if PY_VERSION_HEX >= 0x030d0000 && !CYTHON_COMPILING_IN_LIMITED_API
         {
@@ -908,6 +906,43 @@ static CYTHON_INLINE int __Pyx_MergeKeywords(PyObject *kwdict, PyObject *source_
     } else {
         return __Pyx_MergeKeywords_any(kwdict, source_mapping);
     }
+}
+
+
+//////////////////// DictFromMapping.proto ////////////////////
+
+static PyObject *__Pyx_PyDict_FromMapping(PyObject *mapping, int reject_duplicates); /*proto*/
+
+//////////////////// DictFromMapping ////////////////////
+//@requires: MergeKeywords
+//@requires: RaiseMappingExpected
+//@requires: Builtins.c::PyFrozenDict
+//@requires: ObjectHandling.c::PyObjectCallOneArg
+
+// Creates the initial dict for "**mapping" when it is not an exact dict.
+
+static PyObject *__Pyx_PyDict_FromMapping(PyObject *mapping, int reject_duplicates) {
+    PyObject *result;
+    int error;
+
+    if (__Pyx_PyAnyDict_Check(mapping)) {
+        return __Pyx_PyObject_CallOneArg((PyObject*)&PyDict_Type, mapping);
+    }
+
+    result = PyDict_New();
+    if (unlikely(!result)) return NULL;
+    if (reject_duplicates) {
+        error = __Pyx_MergeKeywords(result, mapping);
+    } else {
+        error = PyDict_Update(result, mapping);
+        if (unlikely(error < 0) && PyErr_ExceptionMatches(PyExc_AttributeError))
+            __Pyx_RaiseMappingExpectedError(mapping);
+    }
+    if (unlikely(error < 0)) {
+        Py_DECREF(result);
+        return NULL;
+    }
+    return result;
 }
 
 
