@@ -3,7 +3,9 @@ import os
 import tempfile
 from os.path import join as pjoin
 
-from ..Dependencies import extended_iglob
+from ..Dependencies import DependencyTree, extended_iglob
+from ...Compiler.Main import Context
+from ...Compiler.Options import CompilationOptions, default_options, get_directive_defaults
 from ...TestUtils import TimedTest
 
 
@@ -131,3 +133,21 @@ class TestGlobbing(TimedTest):
         self.files_equal("**/*.{py}", all_files[1::2])
         self.files_equal("*/*/*.py", files[1::2])
         self.files_equal("**/*.py", all_files[1::2])
+
+
+class TestDependencyTree(TimedTest):
+    def test_libraries_in_cimport_order(self):
+        # The build settings of cimported .pxd files are merged in the order of the cimports,
+        # independent of the hash values of the module names.
+        names = "abcdef"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            for name in names:
+                with writable_file(temp_dir, f"lib{name}.pxd") as f:
+                    f.write(f"# distutils: libraries = {name}\n")
+            context = Context([temp_dir], get_directive_defaults(), options=CompilationOptions(default_options))
+            tree = DependencyTree(context)
+            for order in (names, names[::-1]):
+                source = pjoin(temp_dir, f"cimports_{order}.pyx")
+                with open(source, "w", encoding="utf8") as f:
+                    f.write("".join(f"cimport lib{name}\n" for name in order))
+                self.assertEqual(tree.distutils_info(source).values['libraries'], list(order))

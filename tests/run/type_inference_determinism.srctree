@@ -1,0 +1,105 @@
+# mode: run
+# tag: typeinference
+
+PYTHON make_module.py
+PYTHON setup.py build_ext --inplace
+PYTHON -c "import identical_functions as m; m.test_typedefs(); m.test_references(); m.test_circular_dependencies()"
+PYTHON check_c_code.py
+
+######## setup.py ########
+
+from Cython.Build.Dependencies import cythonize
+from setuptools import setup
+
+setup(ext_modules=cythonize("identical_functions.pyx"))
+
+######## make_module.py ########
+
+# Identical functions must be compiled identically.  Type inference used to process the
+# assignments of a variable in an order that depended on the memory addresses of objects
+# of the flow analysis, which differ between the copies below (and between compiler runs).
+
+HEADER = '''
+cimport cython
+from libc.stdint cimport int64_t
+
+ctypedef int64_t int64_alias
+
+
+cdef int64_t get_int64(x):
+    return 1
+
+
+cdef int64_alias get_int64_alias(x):
+    return 2
+
+
+def test_typedefs():
+    types = {func(True) for name, func in globals().items() if name.startswith("typedefs_")}
+    assert len(types) == 1, sorted(types)
+
+
+def test_references():
+    types = {func(True, None) for name, func in globals().items() if name.startswith("references_")}
+    assert len(types) == 1, sorted(types)
+
+
+def test_circular_dependencies():
+    for name, func in globals().items():
+        if name.startswith("circular_"):
+            assert func([0, 1, 2, 5, 12, 16]) == 28, name
+'''
+
+# Two assignments of equally wide C types: one of them is the inferred type.
+TYPEDEFS = '''
+def typedefs_{i}(flag):
+    if flag:
+        value = get_int64(flag)
+    else:
+        value = get_int64_alias(flag)
+    return cython.typeof(value)
+'''
+
+# A use of a variable that is a Python object: the use is typed as one of the two C types.
+REFERENCES = '''
+@cython.infer_types(True)
+def references_{i}(flag, obj):
+    if flag:
+        value = get_int64(flag)
+    else:
+        value = get_int64_alias(flag)
+    copy = value
+    value = obj
+    return cython.typeof(copy)
+'''
+
+# Assignments that depend on each other: "i_state" can hold any object after "i_state |= i",
+# so its uses must not be treated as Python int (see check_c_code.py).
+CIRCULAR = '''
+def circular_{i}(ints: list[int]):
+    a: int = 0
+    i: object = 1
+    i_state = a
+    for value in ints:
+        i_state = i_state & ~value
+        if value > 5:
+            i_state |= value
+        else:
+            i_state |= i
+        i <<= 1
+    return i_state
+'''
+
+with open("identical_functions.pyx", "w") as f:
+    f.write(HEADER)
+    f.write("".join(TYPEDEFS.format(i=i) for i in range(32)))
+    f.write("".join(REFERENCES.format(i=i) for i in range(32)))
+    f.write("".join(CIRCULAR.format(i=i) for i in range(16)))
+
+######## check_c_code.py ########
+
+with open("identical_functions.c") as f:
+    c_code = f.read()
+
+# Helpers that assume that their first operand is a Python int.
+assert "__Pyx_PyNumber_InPlaceOr_int_" not in c_code
