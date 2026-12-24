@@ -183,12 +183,12 @@ class MemoryViewSliceBufferEntry(Buffer.BufferEntry):
     May be used during code generation time to be queried for
     shape/strides/suboffsets attributes, or to perform indexing or slicing.
     """
-    def __init__(self, entry):
+    def __init__(self, entry, buf_ptr=None):
         self.entry = entry
         self.type = entry.type
         self.cname = entry.cname
 
-        self.buf_ptr = "%s.data" % self.cname
+        self.buf_ptr = buf_ptr or "%s.data" % self.cname
 
         dtype = self.entry.type.dtype
         self.buf_ptr_type = PyrexTypes.CPtrType(dtype)
@@ -269,7 +269,7 @@ class MemoryViewSliceBufferEntry(Buffer.BufferEntry):
         """
         src = self.cname
 
-        code.putln(f"{dst}.data = {src}.data;")
+        code.putln(f"{dst}.data = {self.buf_ptr};")
         code.putln(f"{dst}.memview = {src}.memview;")
         if not drop_temp_refcounting:
             code.put_incref_memoryviewslice(dst, dst_type, have_gil=have_gil)
