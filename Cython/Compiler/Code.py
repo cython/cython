@@ -1978,7 +1978,7 @@ class GlobalState:
 
         # Store and decompress the string data.
 
-        compressions = []
+        compressions: list[tuple[int, str, bytes]] = []
         default_compression = 0  # no compression
         min_size_seen = None
         for algo_number, algo_name, compress in compression_algorithms:
