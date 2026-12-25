@@ -232,8 +232,8 @@ def infer_c_type():
     >>> infer_c_type()
     (1, 'int')
     (2, 'int')
-    (2, 'Python object')
-    (1, 'Python object')
+    (2, 'int')
+    (1, 'int')
     """
     l1: list[cython.int] = [2, 1]
     for l in sorted(l1):
@@ -250,12 +250,12 @@ def infer_bytes(b: bytes):
     (97, 'unsigned char')
     (98, 'unsigned char')
     (99, 'unsigned char')
-    (99, 'Python object')
-    (98, 'Python object')
-    (97, 'Python object')
-    (99, 'Python object')
-    (98, 'Python object')
-    (97, 'Python object')
+    (99, 'unsigned char')
+    (98, 'unsigned char')
+    (97, 'unsigned char')
+    (99, 'unsigned char')
+    (98, 'unsigned char')
+    (97, 'unsigned char')
     """
     for l1 in sorted(b):
         print(l1, cython.typeof(l1))
@@ -275,12 +275,12 @@ def infer_str(s: str):
     ('a', 'Py_UCS4')
     ('b', 'Py_UCS4')
     ('c', 'Py_UCS4')
-    ('c', 'Python object')
-    ('b', 'Python object')
-    ('a', 'Python object')
-    ('c', 'Python object')
-    ('b', 'Python object')
-    ('a', 'Python object')
+    ('c', 'Py_UCS4')
+    ('b', 'Py_UCS4')
+    ('a', 'Py_UCS4')
+    ('c', 'Py_UCS4')
+    ('b', 'Py_UCS4')
+    ('a', 'Py_UCS4')
     """
     for l1 in sorted(s):
         print(l1, cython.typeof(l1))
@@ -296,8 +296,8 @@ def test_infer_for_loop_variables():
     >>> test_infer_for_loop_variables()
     (1, 'a', 'int', 'str object')
     (2, 'b', 'int', 'str object')
-    (2, 'b', 'Python object', 'Python object')
-    (1, 'a', 'Python object', 'Python object')
+    (2, 'b', 'int', 'str object')
+    (1, 'a', 'int', 'str object')
     """
     l: list[tuple[cython.int, str]] = [(1, 'a'), (2, 'b')]
     for i1, ch1 in sorted(l):
@@ -323,10 +323,10 @@ cdef class B(A):
 def infer_common_type1():
     """
     >>> infer_common_type1()
-    (0, 'Python object')
-    (1, 'Python object')
-    (1, 'Python object')
-    (0, 'Python object')
+    (0, 'A')
+    (1, 'A')
+    (1, 'A')
+    (0, 'A')
     """
     l1: tuple[A, B] = (A(), B())  # Common type: A
     for l in sorted(l1):
@@ -339,10 +339,10 @@ def infer_common_type1():
 def infer_common_type2():
     """
     >>> infer_common_type2()
-    (1, 'Python object')
-    (0, 'Python object')
-    (0, 'Python object')
-    (1, 'Python object')
+    (1, 'A')
+    (0, 'A')
+    (0, 'A')
+    (1, 'A')
     """
     l2: tuple[B, A] = (B(), A())  # Common type: A
     for l in sorted(l2):
@@ -357,8 +357,8 @@ def infer_common_type3():
     >>> infer_common_type3()
     (0, 'B')
     (1, 'B')
-    (0, 'Python object')
-    (1, 'Python object')
+    (0, 'B')
+    (1, 'B')
     """
     l3: tuple[B, B] = (B(), B())  # Common type: B
     for l in sorted(l3):

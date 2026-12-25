@@ -7524,6 +7524,21 @@ class GeneralCallNode(CallNode):
         except Exception as e:
             self.compile_time_value_error(e)
 
+    def infer_type(self, env):
+        inferred_type = super().infer_type(env)
+        if self.function.is_name:
+            function_name = self.function.name
+            positional_args = self.positional_args
+            if (function_name in PyrexTypes.KNOWN_PYTHON_BUILTINS
+                    and not env.lookup(function_name)
+                    and isinstance(positional_args, TupleNode)
+                    and positional_args.args):
+                return Builtin.find_return_type_of_builtin_function(
+                    self.pos, env,
+                    [arg.infer_type(env) for arg in positional_args.args],
+                    function_name)
+        return inferred_type
+
     def calculate_constant_result(self):
         if self.function.is_attribute and self.function.obj.is_literal:
             method = self.function.constant_result
@@ -10533,12 +10548,13 @@ class SortedListNode(_TempModifierNode):
     """
     type = list_type
 
-    def __init__(self, pos, arg, type):
-        self.type = type
+    def __init__(self, pos, arg, sorted_arg):
+        self.sorted_arg = sorted_arg
         super().__init__(pos, arg=arg)
 
     def infer_type(self, env):
-        return self.type
+        return Builtin.find_return_type_of_builtin_function(
+            self.pos, env, [self.sorted_arg.infer_type(env)], 'sorted')
 
     def generate_result_code(self, code):
         code.putln(code.error_goto_if_neg(f"PyList_Sort({self.arg.result()})", self.pos))
