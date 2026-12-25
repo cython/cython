@@ -19,10 +19,8 @@ def test_missing_type(l1, l2):
 @skip_if_no_strict
 def test_missing_type_strict(l1, l2):
     """
-    # Note - "tuple[Python object,Python object] object" would also
-    # be acceptable but we don't currently infer that.
     >>> test_missing_type_strict([1], [2])
-    Python object
+    tuple[Python object,Python object] object
     >>> test_missing_type_strict([1], [])  # doctest: +ELLIPSIS
     Traceback (most recent call last):
         ...
@@ -34,12 +32,10 @@ def test_missing_type_strict(l1, l2):
 @skip_if_no_strict
 def test_missing_type_strict_object(l1, l2, strict):
     """
-    # Note - "tuple[Python object,Python object] object" would also
-    # be acceptable but we don't currently infer that.
     >>> test_missing_type_strict_object([1], [2], True)
-    Python object
+    tuple[Python object,Python object] object
     >>> test_missing_type_strict_object([1], [2, 3], False)
-    Python object
+    tuple[Python object,Python object] object
     >>> test_missing_type_strict_object([1], [], True)  # doctest: +ELLIPSIS
     Traceback (most recent call last):
         ...
@@ -52,12 +48,10 @@ def test_missing_type_strict_object(l1, l2, strict):
 @skip_if_no_strict
 def test_missing_type_strict_str(l1, l2, strict: str):
     """
-    # Note - "tuple[Python object,Python object] object" would also
-    # be acceptable but we don't currently infer that.
     >>> test_missing_type_strict_str([1], [2], "yes")
-    Python object
+    tuple[Python object,Python object] object
     >>> test_missing_type_strict_str([1], [2, 3], "")
-    Python object
+    tuple[Python object,Python object] object
     >>> test_missing_type_strict_str([1], [], "yes")  # doctest: +ELLIPSIS
     Traceback (most recent call last):
         ...
@@ -69,12 +63,10 @@ def test_missing_type_strict_str(l1, l2, strict: str):
 @skip_if_no_strict
 def test_missing_type_strict_unknown_kwds(l1, l2, kwds):
     """
-    # Note - "tuple[Python object,Python object] object" would also
-    # be acceptable but we don't currently infer that.
     >>> test_missing_type_strict_unknown_kwds([1], [2], {'strict': True})
-    Python object
+    tuple[Python object,Python object] object
     >>> test_missing_type_strict_unknown_kwds([1], [2, 3], {'strict': False})
-    Python object
+    tuple[Python object,Python object] object
     >>> test_missing_type_strict_unknown_kwds([1], [], {'strict': True})  # doctest: +ELLIPSIS
     Traceback (most recent call last):
         ...
@@ -107,7 +99,7 @@ def test_c_type():
 def test_c_type_strict():
     """
     >>> test_c_type_strict()
-    Python object
+    tuple object
     """
     l1: list[cython.int] = [1]
     l2: list[cython.int] = [1]
@@ -162,7 +154,7 @@ def test_str_int_type_strict():
     # Note - "tuple[Python object,Python object] object" would also
     # be acceptable but we don't currently infer that.
     >>> test_str_int_type_strict()
-    Python object
+    tuple[str object,int object] object
     """
     l1: list[str] = ['a']
     l2: list[int] = [1]
