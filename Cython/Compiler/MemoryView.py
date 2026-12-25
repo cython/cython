@@ -445,18 +445,41 @@ class SliceIter:
 
 
 class ContigSliceIter(SliceIter):
+    """
+    Iterate over a slice in which one axis (the last in C order, the first in Fortran order) is contiguous.
+
+    Since the slice type does not tell us whether the other axes have gaps, e.g. in "m[:, 1]" or "m[:, 1:3]",
+    we merge them into the contiguous axis at runtime if possible and otherwise loop over them.
+    """
     def start_loops(self):
         code = self.code
         code.begin_block()
 
         type_decl = self.slice_type.dtype.empty_declaration_code()
+        slice_result = self.slice_result
 
-        total_size = ' * '.join("%s.shape[%d]" % (self.slice_result, i)
-                                for i in range(self.ndim))
-        code.putln("Py_ssize_t __pyx_temp_extent = %s;" % total_size)
+        outer_axes = list(range(self.ndim))
+        contig_axis = outer_axes.pop(0 if self.slice_type.is_f_contig else -1)
+        if self.slice_type.is_f_contig:
+            # The axis next to the contiguous axis goes into the innermost loop.
+            outer_axes.reverse()
+
+        code.putln(f"Py_ssize_t __pyx_temp_extent = {slice_result}.shape[{contig_axis}];")
         code.putln("Py_ssize_t __pyx_temp_idx;")
-        code.putln("%s *__pyx_temp_pointer = (%s *) %s.data;" % (
-            type_decl, type_decl, self.slice_result))
+        for i in outer_axes:
+            code.putln(f"Py_ssize_t __pyx_temp_extent_{i} = {slice_result}.shape[{i}];")
+            code.putln(f"Py_ssize_t __pyx_temp_idx_{i};")
+        for i in reversed(outer_axes):
+            code.putln(f"if ({slice_result}.strides[{i}] == __pyx_temp_extent * (Py_ssize_t) sizeof({type_decl})) {{")
+            code.putln(f"__pyx_temp_extent *= __pyx_temp_extent_{i};")
+            code.putln(f"__pyx_temp_extent_{i} = 1;")
+            code.putln("}")
+
+        offsets = "".join(f" + __pyx_temp_idx_{i} * {slice_result}.strides[{i}]" for i in outer_axes)
+        for i in outer_axes:
+            code.putln(
+                f"for (__pyx_temp_idx_{i} = 0; __pyx_temp_idx_{i} < __pyx_temp_extent_{i}; __pyx_temp_idx_{i}++) {{")
+        code.putln(f"{type_decl} *__pyx_temp_pointer = ({type_decl} *) ({slice_result}.data{offsets});")
         code.putln("for (__pyx_temp_idx = 0; "
                         "__pyx_temp_idx < __pyx_temp_extent; "
                         "__pyx_temp_idx++) {")
@@ -465,7 +488,8 @@ class ContigSliceIter(SliceIter):
 
     def end_loops(self):
         self.code.putln("__pyx_temp_pointer += 1;")
-        self.code.putln("}")
+        for _ in range(self.ndim):
+            self.code.putln("}")
         self.code.end_block()
 
 
