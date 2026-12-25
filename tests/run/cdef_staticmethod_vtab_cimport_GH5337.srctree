@@ -1,0 +1,79 @@
+# mode: run
+# tag: cdef, staticmethod, cimport
+
+PYTHON setup.py build_ext --inplace
+PYTHON -c "import consumer; consumer.test()"
+
+######## setup.py ########
+
+from Cython.Build.Dependencies import cythonize
+from distutils.core import setup
+
+setup(
+    ext_modules=cythonize(["base_mod.pyx", "consumer.pyx"], language_level=3),
+)
+
+######## base_mod.pxd ########
+
+from cython cimport final
+
+@final
+cdef class FinalStatic(float):
+    @staticmethod
+    cdef int add_one(int x)
+
+cdef class BaseStatic(float):
+    @staticmethod
+    cdef int add_two(int x)
+
+######## base_mod.pyx ########
+
+cdef extern from "Python.h":
+    ctypedef struct PyFloatObject:
+        pass
+
+from cython cimport final
+
+@final
+cdef class FinalStatic(float):
+    @staticmethod
+    cdef int add_one(int x):
+        return x + 1
+
+cdef class BaseStatic(float):
+    @staticmethod
+    cdef int add_two(int x):
+        return x + 2
+
+def check_sizes():
+    assert sizeof(FinalStatic) == sizeof(PyFloatObject)
+    assert sizeof(BaseStatic) == sizeof(PyFloatObject)
+
+######## consumer.pyx ########
+
+from base_mod cimport FinalStatic, BaseStatic
+import base_mod
+
+cdef class SubWithMethod(BaseStatic):
+    cdef int value(self):
+        return 7
+
+cdef class GrandSub(SubWithMethod):
+    cdef int value(self):
+        return 9
+
+def test():
+    base_mod.check_sizes()
+    assert FinalStatic.add_one(10) == 11
+    assert BaseStatic.add_two(10) == 12
+    assert SubWithMethod.add_two(10) == 12
+    assert GrandSub.add_two(10) == 12
+    cdef FinalStatic fs = FinalStatic()
+    cdef BaseStatic bs = BaseStatic()
+    cdef SubWithMethod sm = SubWithMethod()
+    cdef SubWithMethod gs = GrandSub()
+    assert fs.add_one is not None
+    assert bs.add_two is not None
+    assert sm.add_two is not None
+    assert sm.value() == 7
+    assert gs.value() == 9
