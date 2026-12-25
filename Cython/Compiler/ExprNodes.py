@@ -10533,6 +10533,10 @@ class SortedListNode(_TempModifierNode):
     """
     type = list_type
 
+    def __init__(self, pos, arg, type):
+        self.type = type
+        super().__init__(pos, arg=arg)
+
     def infer_type(self, env):
         return self.type
 

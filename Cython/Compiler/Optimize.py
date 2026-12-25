@@ -1810,11 +1810,7 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
         function = node.function
         if not self._function_is_builtin_name(function):
             return node
-        ret = self._dispatch_to_handler(node, function, node.args)
-        return_type = Builtin.find_return_type_of_builtin_function(
-            node.pos, self.current_env(), [arg.infer_type(self.current_env()) for arg in node.args], function.name)
-        ret.type = return_type
-        return ret
+        return self._dispatch_to_handler(node, function, node.args)
 
     def visit_GeneralCallNode(self, node):
         self.visitchildren(node)
@@ -1825,12 +1821,8 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
         if not isinstance(arg_tuple, ExprNodes.TupleNode):
             return node
         args = arg_tuple.args
-        ret = self._dispatch_to_handler(
+        return self._dispatch_to_handler(
             node, function, args, node.keyword_args)
-        return_type = Builtin.find_return_type_of_builtin_function(
-            node.pos, self.current_env(), [arg.infer_type(self.current_env()) for arg in args], function.name)
-        ret.type = return_type
-        return ret
 
     def _function_is_builtin_name(self, function):
         if not function.is_name:
@@ -2039,8 +2031,9 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
                 "__Pyx_PySequence_ListKeepNew" if may_be_new_list else "PySequence_List",
                 self.PySequence_List_func_type,
                 args=pos_args, is_temp=True)
-
-        return ExprNodes.SortedListNode(node.pos, list_node)
+        return_type = Builtin.find_return_type_of_builtin_function(
+            node.pos, self.current_env(), [arg.infer_type(self.current_env())], 'sorted')
+        return ExprNodes.SortedListNode(node.pos, list_node, return_type)
 
     def __handle_simple_function_sum(self, node, pos_args):
         """Transform sum(genexpr) into an equivalent inlined aggregation loop.
