@@ -2578,3 +2578,33 @@ def test_local_in_generator_expression(a, initialize, execute_now):
         return any(ai > 3 for ai in a_view)
     else:
         return (ai > 3 for ai in a_view)
+
+
+@testcase
+def test_slice_length(int size):
+    """
+    Compare all sorts of slices with the slices of a list.
+
+    >>> test_slice_length(1)
+    >>> test_slice_length(5)
+    """
+    cdef int[:] m = array((size,), sizeof(int), 'i')
+    cdef int start, stop, step
+    cdef Py_ssize_t i
+
+    items = list(range(size))
+    for i in range(size):
+        m[i] = i
+
+    def check(int[:] result, expected):
+        cdef Py_ssize_t i
+        found = [result[i] for i in range(result.shape[0])]
+        assert found == expected, f"[{start}:{stop}:{step}] {found} != {expected}"
+
+    for step in (-size - 1, -3, -2, -1, 1, 2, 3, size + 1):
+        check(m[::step], items[::step])
+        for start in range(-size - 2, size + 3):
+            check(m[start::step], items[start::step])
+            check(m[:start:step], items[:start:step])
+            for stop in range(-size - 2, size + 3):
+                check(m[start:stop:step], items[start:stop:step])
