@@ -775,6 +775,10 @@ def find_return_type_of_builtin_function(pos, env, argument_types, function_name
         item_type = _infer_iterator_item_type(arg_t)
         reversed_type = builtin_types[function_name]
         return reversed_type.specialize_here(pos, env, [item_type])
+    if function_name == 'sorted':
+        arg_t = argument_types[0]
+        item_type = _infer_iterator_item_type(arg_t)
+        return list_type.specialize_here(pos, env, [item_type])
     return PyrexTypes.py_object_type
 
 unsafe_compile_time_methods = {

@@ -1810,7 +1810,11 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
         function = node.function
         if not self._function_is_builtin_name(function):
             return node
-        return self._dispatch_to_handler(node, function, node.args)
+        ret = self._dispatch_to_handler(node, function, node.args)
+        return_type = Builtin.find_return_type_of_builtin_function(
+            node.pos, self.current_env(), [arg.infer_type(self.current_env()) for arg in node.args], function.name)
+        ret.type = return_type
+        return ret
 
     def visit_GeneralCallNode(self, node):
         self.visitchildren(node)
@@ -1821,8 +1825,12 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
         if not isinstance(arg_tuple, ExprNodes.TupleNode):
             return node
         args = arg_tuple.args
-        return self._dispatch_to_handler(
+        ret = self._dispatch_to_handler(
             node, function, args, node.keyword_args)
+        return_type = Builtin.find_return_type_of_builtin_function(
+            node.pos, self.current_env(), [arg.infer_type(self.current_env()) for arg in args], function.name)
+        ret.type = return_type
+        return ret
 
     def _function_is_builtin_name(self, function):
         if not function.is_name:

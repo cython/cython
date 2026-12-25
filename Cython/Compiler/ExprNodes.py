@@ -10533,6 +10533,9 @@ class SortedListNode(_TempModifierNode):
     """
     type = list_type
 
+    def infer_type(self, env):
+        return self.type
+
     def generate_result_code(self, code):
         code.putln(code.error_goto_if_neg(f"PyList_Sort({self.arg.result()})", self.pos))
 
