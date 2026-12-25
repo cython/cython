@@ -676,14 +676,13 @@ Conditional Acquiring / Releasing the GIL
 Sometimes it is helpful to use a condition to decide whether to run a
 certain piece of code with or without the GIL. This code would run anyway,
 the difference is whether the GIL will be held or released.
-The condition must be constant (at compile time).
+The condition must be constant (at compile time), such as ``True``, ``False``
+or a type check on a fused type. C variables and enum values are not accepted.
 
 This could be useful for profiling, debugging, performance testing, and
 for fused types (see :ref:`fused_gil_conditional`).::
 
-    DEF FREE_GIL = True
-
-    with nogil(FREE_GIL):
+    with nogil(True):
         <code to be executed with the GIL released>
 
         with gil(False):
