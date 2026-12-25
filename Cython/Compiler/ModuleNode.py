@@ -2103,8 +2103,12 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
             if entry.type.needs_explicit_destruction(scope)
         ]
 
-        if py_attrs or explicitly_destructable_attrs or memoryview_slices or weakref_slot or dict_slot:
+        if py_attrs or explicitly_destructable_attrs or memoryview_slices or dict_slot:
             self.generate_self_cast(scope, code)
+        elif weakref_slot:
+            code.putln("#if !CYTHON_COMPILING_IN_CPYTHON_FREETHREADING")
+            self.generate_self_cast(scope, code)
+            code.putln("#endif")
 
         if not is_final_type or scope.may_have_finalize():
             # in Py3.4+, call tp_finalize() as early as possible
@@ -2140,7 +2144,12 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
             # because if the __dealloc__ releases the GIL, a weakref can be
             # dereferenced accessing the object in an inconsistent state or
             # resurrecting it.
+            code.putln("#if CYTHON_COMPILING_IN_CPYTHON_FREETHREADING")
+            # PyObject_ClearWeakRefs checks the list head atomically on free-threaded CPython.
+            code.putln("PyObject_ClearWeakRefs(o);")
+            code.putln("#else")
             code.putln("if (p->__weakref__) PyObject_ClearWeakRefs(o);")
+            code.putln("#endif")
 
         # call the user's __dealloc__
         self.generate_usr_dealloc_call(scope, code)
