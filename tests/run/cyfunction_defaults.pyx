@@ -266,7 +266,7 @@ def test_assign_defaults_warning_error():
 def test_assign_kwdefaults_warning_error():
     """
     >>> import warnings
-    >>> f = test_assign_kwdefaults()
+    >>> f = cy_kwonly_default_args
     >>> old = f.__kwdefaults__
     >>> warnings.simplefilter("error")
     >>> try:
