@@ -297,3 +297,48 @@ def test_fused():
     (2.0, 2.0, 2.0)
     """
     return two_fused(1.0), three_fused(2.0)
+
+
+# "bint" and "int" are the same type in C, but ctuples of them must stay separate types.
+cdef (bint, int) find_item(list items, value):
+    cdef int i
+    for i in range(len(items)):
+        if items[i] == value:
+            return True, i
+    return False, -1
+
+cdef (int, int) two_ints(int x, int y):
+    return x, y
+
+cdef (bint, bint) two_bints(int x, int y):
+    return x > 1, y > 1
+
+def test_bint_and_int_items():
+    """
+    >>> found, pair, flags = test_bint_and_int_items()
+    >>> found
+    (True, 2)
+    >>> pair
+    (3, 4)
+    >>> flags
+    (True, False)
+    """
+    return find_item([5, 6, 7], 7), two_ints(3, 4), two_bints(2, 1)
+
+def test_unpack_bint_and_int_items():
+    """
+    >>> test_unpack_bint_and_int_items()
+    (True, 0, 3, 4)
+    """
+    found, index = find_item([5], 5)
+    x, y = two_ints(3, 4)
+    return found, index, x, y
+
+def test_convert_bint_and_int_items(a, b):
+    """
+    >>> test_convert_bint_and_int_items((3, 4), (5, 6))
+    ((3, 4), (True, 6))
+    """
+    cdef (int, int) ab = a
+    cdef (bint, int) cd = b
+    return ab, cd

@@ -6527,6 +6527,10 @@ _escape_special_type_characters = partial(re.compile(
 ).sub, lambda match: _special_type_characters[match.group(1)])
 
 def type_identifier(type, pyrex=False):
+    if type is c_bint_type:
+        # In C, "bint" is just an "int", but types that contain them must not share their names
+        # because the values are converted differently.
+        return "bint"
     scope = None
     decl = type.empty_declaration_code(pyrex=pyrex)
     entry = getattr(type, "entry", None)
