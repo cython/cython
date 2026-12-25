@@ -2424,6 +2424,7 @@ class CClassScope(ClassScope):
     #  inherited_var_entries [Entry]  Adapted var entries from base class
 
     is_c_class_scope = 1
+    init_signature = None  # Fallback for runtimes that cannot set __init__.__doc__.
     is_closure_class_scope = False
     is_defaults_class_scope = False
 
