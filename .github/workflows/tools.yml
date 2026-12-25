@@ -1,0 +1,99 @@
+# Treat this run as an allowed failure. It's good to know if we're
+# breaking downstream tools, but we haven't promised that we won't.
+name: "Tools that use Cython"
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}-${{ github.ref_type }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read # to fetch code (actions/checkout)
+
+jobs:
+  stubgen-pyx:
+    # I've largely copied this from stubgen-pyx's own pipeline but removed
+    # UV because it keeps trying to be clever with the Cython version.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: cython
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: stubgen_pyx
+          repository: jon-edward/stubgen-pyx
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Install Cython and stubgen-pyx
+        run: |
+          pip install "./stubgen_pyx[test]"
+          NO_CYTHON_COMPILE=true pip install "./cython"
+      - name: Test with pytest
+        run: |
+          cd stubgen_pyx
+          python -c "import Cython; print(f'{Cython.__version__=}')"
+          pytest tests/
+
+  cython-lint:
+    # Largely copied from cython-lints basic test pipeline.
+    # This may have limited value because most of their tests are integration
+    # tests against other projects.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: cython
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: cython_lint
+          repository: MarcoGorelli/cython-lint
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: install-tox
+        run: python -m pip install --upgrade tox virtualenv setuptools pip
+      - name: install-cython
+        run: NO_CYTHON_COMPILE=true python -m pip install "./cython"
+      - name: install-reqs
+        run: |
+          cd cython_lint
+          python -c "import Cython; print(f'{Cython.__version__=}')"
+          python -m pip install -r requirements-dev.txt -e .
+      - name: run-tox
+        run:  |
+          cd cython_lint
+          pytest
+
+  cython-lsp:
+    # Very new - certainly don't worry too much if this is failing
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: cython
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: cython_lsp
+          repository: ikrommyd/cython-lsp
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Install Cython and cython-lsp
+        run: |
+          pip install "./cython_lsp"
+          NO_CYTHON_COMPILE=true pip install "./cython"
+          pip install pytest
+      - name: Test with pytest
+        run: |
+          cd cython_lsp
+          python -c "import Cython; print(f'{Cython.__version__=}')"
+          pytest
