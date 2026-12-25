@@ -958,6 +958,16 @@ class LazyUtilityCode(UtilityCodeBase):
         globalstate.use_utility_code(utility, used_by=used_by)
 
 
+def _temp_reuse_key(temp_type, manage_ref):
+    # C type comparisons can ignore array dimensions. Reused storage must
+    # have the same C declaration after a C array decays to a pointer.
+    element_type = temp_type
+    while element_type.is_ptr:
+        element_type = element_type.base_type
+    array_declaration = temp_type.declaration_code("") if element_type.is_array else None
+    return temp_type, manage_ref, array_declaration
+
+
 class FunctionState:
     # return_label     string          function return point label
     # error_label      string          error catch point label
@@ -992,7 +1002,7 @@ class FunctionState:
 
         self.temp_decl_writer = None  # if set, insertion point for temp declarations
         self.temps_allocated = []  # of (name, type, manage_ref, static)
-        self.temps_free = {}  # (type, manage_ref) -> list of free vars with same type/managed status
+        self.temps_free = {}  # reuse key -> list of free variables
         self.temps_used_type = {}  # name -> (type, manage_ref)
         self.zombie_temps = set()  # temps that must not be reused after release
         self.temp_counter = 0
@@ -1134,7 +1144,7 @@ class FunctionState:
             # a decref is needed.
             manage_ref = False
 
-        freelist = self.temps_free.get((type, manage_ref))
+        freelist = self.temps_free.get(_temp_reuse_key(type, manage_ref))
         if reusable and freelist is not None and freelist[0]:
             result = freelist[0].pop()
             freelist[1].remove(result)
@@ -1161,10 +1171,11 @@ class FunctionState:
         a temp of the same type.
         """
         type, manage_ref = self.temps_used_type[name]
-        freelist = self.temps_free.get((type, manage_ref))
+        key = _temp_reuse_key(type, manage_ref)
+        freelist = self.temps_free.get(key)
         if freelist is None:
             freelist = ([], set())  # keep order in list and make lookups in set fast
-            self.temps_free[(type, manage_ref)] = freelist
+            self.temps_free[key] = freelist
         if name in freelist[1]:
             raise RuntimeError("Temp %s freed twice!" % name)
         if name not in self.zombie_temps:
@@ -1180,7 +1191,7 @@ class FunctionState:
         """
         used = []
         for name, type, manage_ref, static in self.temps_allocated:
-            freelist = self.temps_free.get((type, manage_ref))
+            freelist = self.temps_free.get(_temp_reuse_key(type, manage_ref))
             if freelist is None or name not in freelist[1]:
                 used.append((name, type, manage_ref and type.needs_refcounting))
         return used
@@ -1209,7 +1220,7 @@ class FunctionState:
         """
         return sorted([  # Enforce deterministic order.
             (cname, type)
-            for (type, manage_ref), freelist in self.temps_free.items() if manage_ref
+            for (type, manage_ref, _), freelist in self.temps_free.items() if manage_ref
             for cname in freelist[0]
         ])
 
