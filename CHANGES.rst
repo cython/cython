@@ -90,6 +90,10 @@ Bugs fixed
 * Some concurrency and cleanup issues were resolved for the compilation cache.
   Patch by Vyas Ramasubramani.  (Github issue :issue:`8108`)
 
+* ``cdef`` classes in a package's ``__init__.pyx`` reported ``pkg.__init__`` as their
+  ``__module__`` instead of ``pkg``, which broke pickling them.
+  Patch by Mukesh Poudel.  (Github issue :issue:`3867`)
+  
 * Enabling the Cython cache could prevent the depfile from being written.
   Patch by Vyas Ramasubramani.  (Github issue :issue:`8155`)
 

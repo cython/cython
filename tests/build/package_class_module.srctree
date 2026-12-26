@@ -1,0 +1,52 @@
+# mode: run
+# ticket: 3867
+
+"""
+PYTHON setup.py build_ext --inplace
+PYTHON -c "import runner"
+"""
+
+######## setup.py ########
+
+from Cython.Build import cythonize
+from setuptools import setup, Extension
+
+setup(
+  ext_modules = cythonize([
+    Extension("pkg.*", ["pkg/*.pyx"]),
+    Extension("pkg.sub.*", ["pkg/sub/*.pyx"]),
+  ]),
+)
+
+######## pkg/__init__.pyx ########
+
+cdef class ExtType:
+    pass
+
+class PyClass:
+    pass
+
+######## pkg/mod.pyx ########
+
+cdef class ExtType:
+    pass
+
+######## pkg/sub/__init__.pyx ########
+
+cdef class ExtType:
+    pass
+
+######## runner.py ########
+
+import pickle
+
+import pkg
+import pkg.mod
+import pkg.sub
+
+for module in (pkg, pkg.mod, pkg.sub):
+    cls = module.ExtType
+    assert cls.__module__ == module.__name__, cls.__module__
+    assert type(pickle.loads(pickle.dumps(cls()))) is cls
+
+assert pkg.PyClass.__module__ == "pkg", pkg.PyClass.__module__
