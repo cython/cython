@@ -1,0 +1,58 @@
+PYTHON setup.py build_ext --inplace
+PYTHON -c "import runner"
+
+######## setup.py ########
+
+from Cython.Build.Dependencies import cythonize
+
+from distutils.core import setup
+
+setup(
+  ext_modules = cythonize("*.pyx"),
+)
+
+######## a.pyx ########
+
+# cython: binding=True
+
+def funcA():
+    return "a"
+
+######## b.pyx ########
+
+# cython: binding=True
+
+def funcB():
+    return "b"
+
+######## runner.py ########
+
+import pickle
+import sys
+import warnings
+
+import a
+
+name = type(a.funcA).__name__
+abi_module, = [mod for n, mod in sys.modules.items() if n.startswith("_cython_")]
+
+# A type under the same name that another build of Cython could have left there.
+class Foreign:
+    pass
+
+setattr(abi_module, name, Foreign)
+
+with warnings.catch_warnings(record=True) as caught:
+    warnings.simplefilter("always")
+    import b
+
+assert any(w.category is RuntimeWarning and name in str(w.message) for w in caught), caught
+assert b.funcB() == "b"
+assert type(b.funcB).__name__ == name
+assert type(b.funcB) is not Foreign
+assert getattr(abi_module, name) is Foreign
+assert a.funcA() == "a"
+
+# Functions pickle by their qualified name, whichever type they have.
+assert pickle.loads(pickle.dumps(a.funcA)) is a.funcA
+assert pickle.loads(pickle.dumps(b.funcB)) is b.funcB
