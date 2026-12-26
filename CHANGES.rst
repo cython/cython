@@ -13,8 +13,8 @@ Features added
   See https://github.com/python/cpython/pull/112583
   (Github issue :issue:`8222`)
 
-* The return type of the builtin functions ``dir()`` and ``zip()`` is inferred.
-  (Github issues :issue:`7995`, :issue:`8233`)
+* The return type of the builtin functions ``dir()``, ``reversed()`` and ``zip()`` is inferred.
+  (Github issues :issue:`7995`, :issue:`8233`, :issue:`8234`)
 
 * Some previously unsupported unpacking cases in assignments were implemented.
   Patch by Enrico Lockner.  (Github issue :issue:`8105`)
@@ -95,6 +95,9 @@ Bugs fixed
 
 * Dependency search wasted time uselessly traversing namespace package candidates.
   Patch by Vyas Ramasubramani.  (Github issue :issue:`8161`)
+
+* Signed integers passed into `cython -E` variables could be misparsed as floats.
+  Patch by Basil Aji.  (Github issue :issue:`8258`)
 
 Other changes
 -------------
