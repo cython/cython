@@ -268,6 +268,9 @@ class SlotDescriptor:
             guard = "#if %s" % ifdef
         return guard
 
+    def get_used_ifdef(self, scope):
+        return self.used_ifdef
+
     def generate_spec(self, scope, code):
         if self.is_initialised_dynamically:
             return
@@ -282,12 +285,13 @@ class SlotDescriptor:
                 preprocessor_guard = "#if defined(Py_%s)" % self.slot_name
         if preprocessor_guard:
             code.putln(preprocessor_guard)
-        if self.used_ifdef:
+        used_ifdef = self.get_used_ifdef(scope)
+        if used_ifdef:
             # different from preprocessor guard - this defines if we *want* to define it,
             # rather than if the slot exists
-            code.putln(f"#if {self.used_ifdef}")
+            code.putln(f"#if {used_ifdef}")
         code.putln("{Py_%s, (void *)%s}," % (self.slot_name, value))
-        if self.used_ifdef:
+        if used_ifdef:
             code.putln("#endif")
         if preprocessor_guard:
             code.putln("#endif")
@@ -326,10 +330,11 @@ class SlotDescriptor:
                     code.putln("#else")
                     end_pypy_guard = True
 
-        if self.used_ifdef:
-            code.putln("#if %s" % self.used_ifdef)
+        used_ifdef = self.get_used_ifdef(scope)
+        if used_ifdef:
+            code.putln("#if %s" % used_ifdef)
         code.putln("%s, /*%s*/" % (value, self.slot_name))
-        if self.used_ifdef:
+        if used_ifdef:
             code.putln("#else")
             code.putln("NULL, /*%s*/" % self.slot_name)
             code.putln("#endif")
@@ -722,8 +727,13 @@ class TypeFlagsSlot(SlotDescriptor):
 class DocStringSlot(SlotDescriptor):
     #  Descriptor for the docstring slot.
 
+    def get_used_ifdef(self, scope):
+        if scope.doc is None and scope.init_signature is not None:
+            return "!CYTHON_UPDATE_DESCRIPTOR_DOC"
+        return self.used_ifdef
+
     def slot_code(self, scope):
-        doc = scope.doc
+        doc = scope.doc if scope.doc is not None else scope.init_signature
         if doc is None:
             return "0"
         if doc.is_unicode:

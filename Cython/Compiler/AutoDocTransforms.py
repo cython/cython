@@ -240,6 +240,16 @@ class EmbedSignature(CythonTransform):
         if signature:
             if is_constructor and self.is_format_c:
                 doc_holder = self.class_node.entry.type.scope
+                if doc_holder.doc is None and node.entry.doc:
+                    # Keep the class signature as a fallback on runtimes that
+                    # cannot update the __init__ slot wrapper's docstring.
+                    doc_holder.init_signature = EncodedString(signature)
+                    doc_holder = node.entry
+                    signature = self._fmt_signature(
+                        self.class_name, node.name, node.args,
+                        npoargs, npargs, node.star_arg,
+                        nkargs, node.starstar_arg,
+                        return_expr=node.return_type_annotation)
             else:
                 doc_holder = node.entry
             if doc_holder.doc is not None:
