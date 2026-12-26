@@ -27,6 +27,7 @@ def funcB():
 
 ######## runner.py ########
 
+import pickle
 import sys
 import warnings
 
@@ -51,3 +52,7 @@ assert type(b.funcB).__name__ == name
 assert type(b.funcB) is not Foreign
 assert getattr(abi_module, name) is Foreign
 assert a.funcA() == "a"
+
+# Functions pickle by their qualified name, whichever type they have.
+assert pickle.loads(pickle.dumps(a.funcA)) is a.funcA
+assert pickle.loads(pickle.dumps(b.funcB)) is b.funcB
