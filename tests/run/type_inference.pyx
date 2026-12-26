@@ -61,6 +61,30 @@ def builtin_types():
     assert typeof(B) == "bool", typeof(B)
 
 
+def int_assigned_to_float():
+    """
+    https://github.com/cython/cython/issues/8192
+
+    >>> int_assigned_to_float()
+    12345678901234567891
+    """
+    total = 0.0
+    if True:
+        total = int("12345678901234567891")
+    assert typeof(total) == "Python object", typeof(total)
+    return total
+
+def int_assigned_after_float_loop(n):
+    """
+    >>> int_assigned_after_float_loop(7)
+    7
+    """
+    for t in 1.5, 2.5:
+        pass
+    t = int(n)
+    assert typeof(t) == "Python object", typeof(t)
+    return t
+
 def builtin_exceptions():
     """
     >>> builtin_exceptions()
