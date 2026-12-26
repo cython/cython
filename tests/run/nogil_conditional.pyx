@@ -93,6 +93,7 @@ def test_nested():
     return res
 
 
+# DEF is deprecated, see GH-4310. Drop it here when support for it is removed.
 DEF FREE_GIL = True
 DEF FREE_GIL_FALSE = False
 
