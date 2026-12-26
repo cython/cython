@@ -1,3 +1,4 @@
+import functools
 cimport cython
 
 
@@ -225,3 +226,249 @@ def sorted_in_loop(L: list, repeat: cython.int, raise_at: cython.int = -1):
             L = sorted(L)
             print(f"EX: {sorted(L)} {L}")
     return L
+
+def infer_c_type():
+    """
+    >>> infer_c_type()
+    simple:
+    (1, 'int')
+    (2, 'int')
+    reverse:
+    (2, 'int')
+    (1, 'int')
+    key:
+    (2, 'int')
+    (1, 'int')
+    reverse,key:
+    (1, 'int')
+    (2, 'int')
+    """
+    l1: list[cython.int] = [2, 1]
+    print("simple:")
+    for l in sorted(l1):
+        print(l, cython.typeof(l))
+    print("reverse:")
+    for ll in sorted(l1, reverse=True):
+        print(ll, cython.typeof(ll))
+    print("key:")
+    for lll in sorted(l1, key=lambda x: -1 * x):
+        print(lll, cython.typeof(lll))
+    print("reverse,key:")
+    for llll in sorted(l1, key=lambda x: -1 * x, reverse=True):
+        print(llll, cython.typeof(llll))
+
+def infer_bytes(b: bytes):
+    """
+    >>> infer_bytes(b'cba')
+    simple variable:
+    (97, 'unsigned char')
+    (98, 'unsigned char')
+    (99, 'unsigned char')
+    simple literal:
+    (97, 'unsigned char')
+    (98, 'unsigned char')
+    (99, 'unsigned char')
+    variable reverse:
+    (99, 'unsigned char')
+    (98, 'unsigned char')
+    (97, 'unsigned char')
+    literal reverse:
+    (99, 'unsigned char')
+    (98, 'unsigned char')
+    (97, 'unsigned char')
+    key variable:
+    (99, 'unsigned char')
+    (98, 'unsigned char')
+    (97, 'unsigned char')
+    key literal:
+    (99, 'unsigned char')
+    (98, 'unsigned char')
+    (97, 'unsigned char')
+    reverse,key variable:
+    (97, 'unsigned char')
+    (98, 'unsigned char')
+    (99, 'unsigned char')
+    reverse,key literal:
+    (97, 'unsigned char')
+    (98, 'unsigned char')
+    (99, 'unsigned char')
+    """
+    print("simple variable:")
+    for l1 in sorted(b):
+        print(l1, cython.typeof(l1))
+    print("simple literal:")
+    for l2 in sorted(b'cba'):
+        print(l2, cython.typeof(l2))
+    print("variable reverse:")
+    for l3 in sorted(b, reverse=True):
+        print(l3, cython.typeof(l3))
+    print("literal reverse:")
+    for l4 in sorted(b'cba', reverse=True):
+        print(l4, cython.typeof(l4))
+    print("key variable:")
+    for l1 in sorted(b, key=lambda x: -1 * x):
+        print(l1, cython.typeof(l1))
+    print("key literal:")
+    for l2 in sorted(b'cba', key=lambda x: -1 * x):
+        print(l2, cython.typeof(l2))
+    print("reverse,key variable:")
+    for l1 in sorted(b, key=lambda x: -1 * x, reverse=True):
+        print(l1, cython.typeof(l1))
+    print("reverse,key literal:")
+    for l2 in sorted(b'cba', key=lambda x: -1 * x, reverse=True):
+        print(l2, cython.typeof(l2))
+
+def infer_str(s: str):
+    """
+    >>> infer_str('cba')
+    ('a', 'Py_UCS4')
+    ('b', 'Py_UCS4')
+    ('c', 'Py_UCS4')
+    ('a', 'Py_UCS4')
+    ('b', 'Py_UCS4')
+    ('c', 'Py_UCS4')
+    ('c', 'Py_UCS4')
+    ('b', 'Py_UCS4')
+    ('a', 'Py_UCS4')
+    ('c', 'Py_UCS4')
+    ('b', 'Py_UCS4')
+    ('a', 'Py_UCS4')
+    """
+    for l1 in sorted(s):
+        print(l1, cython.typeof(l1))
+    for l2 in sorted('cba'):
+        print(l2, cython.typeof(l2))
+    for l3 in sorted(s, reverse=True):
+        print(l3, cython.typeof(l3))
+    for l4 in sorted('cba', reverse=True):
+        print(l4, cython.typeof(l4))
+
+def test_infer_for_loop_variables():
+    """
+    >>> test_infer_for_loop_variables()
+    (1, 'a', 'int', 'str object')
+    (2, 'b', 'int', 'str object')
+    (2, 'b', 'int', 'str object')
+    (1, 'a', 'int', 'str object')
+    """
+    l: list[tuple[cython.int, str]] = [(1, 'a'), (2, 'b')]
+    for i1, ch1 in sorted(l):
+        print(i1, ch1, cython.typeof(i1), cython.typeof(ch1))
+    for i2, ch2 in sorted(l, reverse=True):
+        print(i2, ch2, cython.typeof(i2), cython.typeof(ch2))
+
+@functools.total_ordering
+cdef class A:
+    # A < B
+    def __lt__(self, other):
+        return True
+
+    def __eq__(self, other):
+        return id(self) == id(other)
+
+@functools.total_ordering
+cdef class B(A):
+    # A < B
+    def __lt__(self, other):
+        return False
+
+def infer_common_type1():
+    """
+    >>> infer_common_type1()
+    (0, 'A')
+    (1, 'A')
+    (1, 'A')
+    (0, 'A')
+    """
+    l1: tuple[A, B] = (A(), B())  # Common type: A
+    for l in sorted(l1):
+        # Python iterates: B A, compiled iterates: A A
+        print(l1.index(l), cython.typeof(l))
+    for ll in sorted(l1, reverse=True):
+        # Python iterates: B A, compiled iterates: A A
+        print(l1.index(ll), cython.typeof(ll))
+
+def infer_common_type2():
+    """
+    >>> infer_common_type2()
+    (1, 'A')
+    (0, 'A')
+    (0, 'A')
+    (1, 'A')
+    """
+    l2: tuple[B, A] = (B(), A())  # Common type: A
+    for l in sorted(l2):
+        # Python iterates: B A, compiled iterates: A A
+        print(l2.index(l), cython.typeof(l))
+    for ll in sorted(l2, reverse=True):
+        # Python iterates: B A, compiled iterates: A A
+        print(l2.index(ll), cython.typeof(ll))
+
+def infer_common_type3():
+    """
+    >>> infer_common_type3()
+    (0, 'B')
+    (1, 'B')
+    (0, 'B')
+    (1, 'B')
+    """
+    l3: tuple[B, B] = (B(), B())  # Common type: B
+    for l in sorted(l3):
+        print(l3.index(l), cython.typeof(l))
+    for ll in sorted(l3, reverse=True):
+        print(l3.index(ll), cython.typeof(ll))
+
+def infer_common_type4():
+    """
+    >>> infer_common_type4()
+    (0, 'Python object')
+    (1, 'Python object')
+    (1, 'Python object')
+    (0, 'Python object')
+    """
+    l4: tuple[A, int] = (A(), 5)  # Common type: python object
+    for l in sorted(l4):
+        # Python iterates: A 5, compiled iterates: Python object Python object
+        print(l4.index(l), cython.typeof(l))
+    for ll in sorted(l4, reverse=True):
+        # Python iterates: A 5, compiled iterates: Python object Python object
+        print(l4.index(ll), cython.typeof(ll))
+
+def _sorted(l):
+    return "Custom sorted"
+
+def test_overriden_sorted():
+    """
+    >>> test_overriden_sorted()
+    """
+    l = []
+    sorted = _sorted
+    assert sorted(l) == "Custom sorted", sorted(l)
+
+def test_dict():
+    """
+    >>> test_dict()
+    (1, 2, 'int', 'int')
+    (3, 4, 'int', 'int')
+    (1, 'int')
+    (3, 'int')
+    (2, 'int')
+    (4, 'int')
+    """
+    d: dict[cython.int, cython.int] = {1: 2, 3: 4}
+    for k, v in sorted(d.items()):
+        print(k, v, cython.typeof(k), cython.typeof(v))
+    for key in sorted(d.keys()):
+        print(key, cython.typeof(key))
+    for val in sorted(d.values()):
+        print(val, cython.typeof(key))
+
+def test_infer_for_loop_variables():
+    """
+    >>> test_infer_for_loop_variables()
+    (1, 'a', 'int', 'str object')
+    (2, 'b', 'int', 'str object')
+    """
+    l: list[tuple[cython.int, str]] = [(1, 'a'), (2, 'b')]
+    for i, ch in sorted(l):
+        print(i, ch, cython.typeof(i), cython.typeof(ch) + (' object' if not cython.compiled else ''))

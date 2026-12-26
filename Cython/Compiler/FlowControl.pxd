@@ -94,7 +94,7 @@ cdef class Unknown:
     pass
 
 cdef class MessageCollection:
-    cdef set messages
+    cdef set[tuple] messages
 
 @cython.final
 cdef class ControlFlowAnalysis(CythonTransform):

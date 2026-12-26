@@ -2032,7 +2032,7 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
                 self.PySequence_List_func_type,
                 args=pos_args, is_temp=True)
 
-        return ExprNodes.SortedListNode(node.pos, list_node)
+        return ExprNodes.SortedListNode(node.pos, list_node, arg)
 
     def __handle_simple_function_sum(self, node, pos_args):
         """Transform sum(genexpr) into an equivalent inlined aggregation loop.
