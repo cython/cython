@@ -230,41 +230,93 @@ def sorted_in_loop(L: list, repeat: cython.int, raise_at: cython.int = -1):
 def infer_c_type():
     """
     >>> infer_c_type()
+    simple:
     (1, 'int')
     (2, 'int')
+    reverse:
     (2, 'int')
     (1, 'int')
+    key:
+    (2, 'int')
+    (1, 'int')
+    reverse,key:
+    (1, 'int')
+    (2, 'int')
     """
     l1: list[cython.int] = [2, 1]
+    print("simple:")
     for l in sorted(l1):
         print(l, cython.typeof(l))
+    print("reverse:")
     for ll in sorted(l1, reverse=True):
         print(ll, cython.typeof(ll))
+    print("key:")
+    for lll in sorted(l1, key=lambda x: -1 * x):
+        print(lll, cython.typeof(lll))
+    print("reverse,key:")
+    for llll in sorted(l1, key=lambda x: -1 * x, reverse=True):
+        print(llll, cython.typeof(llll))
 
 def infer_bytes(b: bytes):
     """
     >>> infer_bytes(b'cba')
+    simple variable:
     (97, 'unsigned char')
     (98, 'unsigned char')
     (99, 'unsigned char')
+    simple literal:
     (97, 'unsigned char')
     (98, 'unsigned char')
     (99, 'unsigned char')
+    variable reverse:
     (99, 'unsigned char')
     (98, 'unsigned char')
     (97, 'unsigned char')
+    literal reverse:
     (99, 'unsigned char')
     (98, 'unsigned char')
     (97, 'unsigned char')
+    key variable:
+    (99, 'unsigned char')
+    (98, 'unsigned char')
+    (97, 'unsigned char')
+    key literal:
+    (99, 'unsigned char')
+    (98, 'unsigned char')
+    (97, 'unsigned char')
+    reverse,key variable:
+    (97, 'unsigned char')
+    (98, 'unsigned char')
+    (99, 'unsigned char')
+    reverse,key literal:
+    (97, 'unsigned char')
+    (98, 'unsigned char')
+    (99, 'unsigned char')
     """
+    print("simple variable:")
     for l1 in sorted(b):
         print(l1, cython.typeof(l1))
+    print("simple literal:")
     for l2 in sorted(b'cba'):
         print(l2, cython.typeof(l2))
+    print("variable reverse:")
     for l3 in sorted(b, reverse=True):
         print(l3, cython.typeof(l3))
+    print("literal reverse:")
     for l4 in sorted(b'cba', reverse=True):
         print(l4, cython.typeof(l4))
+    print("key variable:")
+    for l1 in sorted(b, key=lambda x: -1 * x):
+        print(l1, cython.typeof(l1))
+    print("key literal:")
+    for l2 in sorted(b'cba', key=lambda x: -1 * x):
+        print(l2, cython.typeof(l2))
+    print("reverse,key variable:")
+    for l1 in sorted(b, key=lambda x: -1 * x, reverse=True):
+        print(l1, cython.typeof(l1))
+    print("reverse,key literal:")
+    for l2 in sorted(b'cba', key=lambda x: -1 * x, reverse=True):
+        print(l2, cython.typeof(l2))
 
 def infer_str(s: str):
     """
