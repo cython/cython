@@ -7529,10 +7529,9 @@ class GeneralCallNode(CallNode):
         if self.function.is_name:
             function_name = self.function.name
             positional_args = self.positional_args
-            if (function_name in PyrexTypes.KNOWN_PYTHON_BUILTINS
-                    and not env.lookup(function_name)
-                    and isinstance(positional_args, TupleNode)
-                    and positional_args.args):
+            # If lookup fails, the function should be builtin function
+            if (function_name in PyrexTypes.KNOWN_PYTHON_BUILTINS and not env.lookup(function_name)
+                    and isinstance(positional_args, TupleNode) and positional_args.args):
                 return Builtin.find_return_type_of_builtin_function(
                     self.pos, env,
                     [arg.infer_type(env) for arg in positional_args.args],
