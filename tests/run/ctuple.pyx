@@ -299,7 +299,7 @@ def test_fused():
     return two_fused(1.0), three_fused(2.0)
 
 
-# "bint" and "int" are the same type in C, but ctuples of them must stay separate types.
+# "bint" and "int" are the same type in C, but ctuples of them must convert differently.
 cdef (bint, int) find_item(list items, value):
     cdef int i
     for i in range(len(items)):
@@ -343,15 +343,52 @@ def test_convert_bint_and_int_items(a, b):
     cdef (bint, int) cd = b
     return ab, cd
 
+def test_nested_bint_and_int_items(int x, int y):
+    """
+    >>> test_nested_bint_and_int_items(3, 4)
+    ((3, (3, 4)), (3, (True, 4)))
+    """
+    cdef (int, (int, int)) ints = (x, (x, y))
+    cdef (int, (bint, int)) mixed = (x, (x, y))
+    return ints, mixed
+
+def test_arrays_of_bint_and_int_items(int x, int y):
+    """
+    >>> test_arrays_of_bint_and_int_items(3, 4)
+    ([(3, 4)], [(True, 4)])
+    """
+    cdef (int, int)[1] ints = [(x, y)]
+    cdef (bint, int)[1] mixed = [(x, y)]
+    return ints, mixed
 
 def test_assign_between_bint_and_int_items(int x, int y):
     """
     >>> test_assign_between_bint_and_int_items(3, 4)
-    ((True, 4), (1, 4), (1, 1))
+    ((True, 4), (1, 1))
     >>> test_assign_between_bint_and_int_items(0, 0)
-    ((False, 0), (0, 0), (0, 0))
+    ((False, 0), (0, 0))
     """
     cdef (bint, int) found = two_ints(x, y)
-    cdef (int, int) pair = found
     cdef (int, int) flags = two_bints(x, y)
-    return found, pair, flags
+    return found, flags
+
+def test_choose_between_bint_and_int_items(int x, int y, choose_bints):
+    """
+    >>> test_choose_between_bint_and_int_items(3, 4, True)
+    (True, True)
+    >>> test_choose_between_bint_and_int_items(3, 4, False)
+    (3, 4)
+    """
+    result = two_bints(x, y) if choose_bints else two_ints(x, y)
+    return result
+
+# The C signature is the same, regardless of "bint" and "int".
+cdef (int, int) (*two_ints_func)(int, int)
+two_ints_func = two_bints
+
+def test_function_pointer(int x, int y):
+    """
+    >>> test_function_pointer(3, 0)
+    (1, 0)
+    """
+    return two_ints_func(x, y)

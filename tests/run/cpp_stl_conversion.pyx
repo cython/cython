@@ -116,6 +116,15 @@ def test_int_vector(o):
     cdef vector[int] v = o
     return v
 
+def test_ctuples_with_vectors(o):
+    """
+    >>> test_ctuples_with_vectors([1, 2, 0])
+    (([1, 2, 0], 3), ([True, True, False], 3))
+    """
+    cdef (vector[int], int) ints = (o, len(o))
+    cdef (vector[bint], int) bints = (o, len(o))
+    return ints, bints
+
 cdef vector[int] takes_vector(vector[int] x):
     assert x[2] == 3
     return x
