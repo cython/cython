@@ -1431,7 +1431,8 @@ static void __Pyx_Coroutine_dealloc(PyObject *self) {
 
     PyObject_GC_UnTrack(gen);
 
-    #if PY_VERSION_HEX < 0x030C0000 || CYTHON_COMPILING_IN_LIMITED_API
+    #if !CYTHON_COMPILING_IN_CPYTHON_FREETHREADING && (PY_VERSION_HEX < 0x030C0000 || CYTHON_COMPILING_IN_LIMITED_API)
+    // Allegedly not thread-safe in free-threading. Free-threading excluded in anticipation of future limited API support.
     if (gen->gi_weakreflist != NULL)
     #endif
         PyObject_ClearWeakRefs(self);
