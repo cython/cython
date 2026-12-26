@@ -5,7 +5,7 @@ import cython
 cython.declare(PyrexTypes=object, ExprNodes=object, Nodes=object, Builtin=object,
                Options=object, TreeVisitor=object, CythonTransform=object,
                InternalError=object, error=object, warning=object,
-               fake_rhs_expr=object, TypedExprNode=object)
+               fake_rhs_expr=object, TypedExprNode=object, OrderedSet=object)
 
 from . import Builtin
 from . import ExprNodes
@@ -15,6 +15,7 @@ from . import PyrexTypes
 
 from .Visitor import TreeVisitor, CythonTransform
 from .Errors import error, warning, InternalError
+from ..Utils import OrderedSet
 
 import enum
 
@@ -118,7 +119,7 @@ class ControlFlow:
        entry_point ControlBlock entry point for this graph
        exit_point  ControlBlock normal exit point
        block       ControlBlock current block
-       blocks      dict   children nodes, as keys in creation order
+       blocks      OrderedSet children nodes
        entries     set    tracked entries
        loops       list   stack for loop descriptors
        exceptions  list   stack for exception descriptors
@@ -126,15 +127,14 @@ class ControlFlow:
     """
 
     def __init__(self):
-        # The analysis iterates over the blocks, so they must keep a deterministic order.
-        self.blocks = {}
+        self.blocks = OrderedSet()  # Used for iteration, ordering matters.
         self.entries = set()
         self.loops = []
         self.exceptions = []
 
         self.entry_point = ControlBlock()
         self.exit_point = ExitBlock()
-        self.blocks[self.exit_point] = None
+        self.blocks.add(self.exit_point)
         self.block = self.entry_point
         self.in_try_block = 0
 
@@ -144,7 +144,7 @@ class ControlFlow:
            NOTE: Block is NOT added to self.blocks
         """
         block = ControlBlock()
-        self.blocks[block] = None
+        self.blocks.add(block)
         if parent:
             parent.add_child(block)
         return block
@@ -155,7 +155,7 @@ class ControlFlow:
            NOTE: Block is added to self.blocks
         """
         block = ControlBlock()
-        self.blocks[block] = None
+        self.blocks.add(block)
         if parent:
             parent.add_child(block)
         elif self.block:
@@ -232,7 +232,7 @@ class ControlFlow:
                 if child not in visited:
                     queue.add(child)
 
-        unreachable: set[ControlBlock] = self.blocks.keys() - visited
+        unreachable = self.blocks - visited
         block: ControlBlock
         for block in unreachable:
             block.detach()
@@ -247,8 +247,7 @@ class ControlFlow:
                         parent.add_child(child)
                 block.detach()
                 unreachable.add(block)
-        for block in unreachable:
-            self.blocks.pop(block, None)
+        self.blocks -= unreachable
 
     def initialize(self):
         """Set initial state, map assignments to bits."""
@@ -289,21 +288,20 @@ class ControlFlow:
         self.entry_point.i_output = self.entry_point.i_gen
 
     def map_one(self, istate, entry):
-        # Ordered set of the assignments in 'istate', in the order of 'assmts.stats'.
-        ret = {}
+        ret = OrderedSet()
         assmts: AssignmentList = self.assmts[entry]
         if istate & assmts.bit:
             if self.is_statically_assigned(entry):
-                ret[StaticAssignment(entry)] = None
+                ret.add(StaticAssignment(entry))
             elif entry.from_closure:
-                ret[Unknown] = None
+                ret.add(Unknown)
             else:
-                ret[Uninitialized] = None
+                ret.add(Uninitialized)
 
         assmt: NameAssignment
         for assmt in assmts.stats:
             if istate & assmt.bit:
-                ret[assmt] = None
+                ret.add(assmt)
         return ret
 
     def reaching_definitions(self):
@@ -355,7 +353,7 @@ class AssignmentType(enum.IntEnum):
 class NameAssignment:
     def __init__(self, lhs, rhs, entry, rhs_scope=None, assignment_type=AssignmentType.Other):
         if lhs.cf_state is None:
-            lhs.cf_state = {}  # ordered set, see check_definitions()
+            lhs.cf_state = OrderedSet()
         self.lhs = lhs
         self.rhs = rhs
         self.entry = entry
@@ -435,7 +433,7 @@ class Unknown:
 class NameReference:
     def __init__(self, node, entry):
         if node.cf_state is None:
-            node.cf_state = {}  # ordered set, see check_definitions()
+            node.cf_state = OrderedSet()
         self.node = node
         self.entry = entry
         self.pos = node.pos
@@ -457,12 +455,12 @@ class ControlFlowState(list):
 
     def __init__(self, state):
         if Uninitialized in state:
-            del state[Uninitialized]
+            state.discard(Uninitialized)
             self.cf_maybe_null = True
             if not state:
                 self.cf_is_null = True
         elif Unknown in state:
-            del state[Unknown]
+            state.discard(Unknown)
             self.cf_maybe_null = True
         else:
             if len(state) == 1:
@@ -603,8 +601,8 @@ def check_definitions(flow: ControlFlow, compiler_directives: dict):
                 ## if not stat.node.allow_null:
                 ##     i_state &= ~i_assmts.bit
                 ## # after successful read, the state is known to be initialised
-                state.pop(Uninitialized, None)
-                state.pop(Unknown, None)
+                state.discard(Uninitialized)
+                state.discard(Unknown)
                 for assmt in state:
                     assmt.refs.add(stat)
 
@@ -801,7 +799,7 @@ class ControlFlowAnalysis(CythonTransform):
         # Cleanup graph
         self.flow.normalize()
         check_definitions(self.flow, self.current_directives)
-        self.flow.blocks[self.flow.entry_point] = None
+        self.flow.blocks.add(self.flow.entry_point)
 
         if self.gv_ctx is not None:
             self.gv_ctx.add(GV(node.local_scope.name, self.flow))

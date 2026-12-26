@@ -60,7 +60,7 @@ cdef class ExceptionDescr:
 
 @cython.final
 cdef class ControlFlow:
-    cdef dict[ControlBlock, object] blocks
+    cdef object blocks
     cdef set entries
     cdef list[LoopDescr] loops
     cdef list[ExceptionDescr] exceptions
@@ -84,7 +84,7 @@ cdef class ControlFlow:
     cpdef mark_reference(self, node, entry)
     cpdef normalize(self)
     cpdef initialize(self)
-    cpdef dict map_one(self, istate, entry)
+    cpdef map_one(self, istate, entry)
     cdef reaching_definitions(self)
 
 cdef class Uninitialized:

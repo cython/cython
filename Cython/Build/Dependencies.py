@@ -18,7 +18,7 @@ except Exception:
 
 from .. import Utils
 from ..Utils import (cached_function, cached_method, path_exists,
-    copy_file_to_dir_if_newer, is_package_dir, write_depfile)
+    copy_file_to_dir_if_newer, is_package_dir, write_depfile, OrderedSet, set_dedup)
 from ..Compiler import Errors
 from ..Compiler.Main import Context
 from ..Compiler import Options
@@ -410,7 +410,7 @@ dependency_after_from_regex = re.compile(
 
 
 def normalize_existing(base_path, rel_paths):
-    return normalize_existing0(os.path.dirname(base_path), tuple(dict.fromkeys(rel_paths)))
+    return normalize_existing0(os.path.dirname(base_path), tuple(set_dedup(rel_paths)))
 
 
 @cached_function
@@ -533,7 +533,7 @@ class DependencyTree:
     def included_files(self, filename):
         # This is messy because included files are textually included, resolving
         # cimports (but not includes) relative to the including file.
-        all = {}  # ordered set
+        all = OrderedSet()
         for include in self.parse_dependencies(filename)[1]:
             include_path = join_path(os.path.dirname(filename), include)
             if not path_exists(include_path):
@@ -541,7 +541,7 @@ class DependencyTree:
             if include_path:
                 if '.' + os.path.sep in include_path:
                     include_path = os.path.normpath(include_path)
-                all[include_path] = None
+                all.add(include_path)
                 all.update(self.included_files(include_path))
             elif not self.quiet:
                 print("Unable to locate '%s' referenced from '%s'" % (filename, include))
@@ -552,19 +552,18 @@ class DependencyTree:
         # This is really ugly. Nested cimports are resolved with respect to the
         # includer, but includes are resolved with respect to the includee.
         cimports, includes, externs = self.parse_dependencies(filename)[:3]
-        # Ordered sets: the order of the cimports and include directories ends up in the
-        # order of the libraries, include directories, etc. of the extension module.
-        cimports = dict.fromkeys(cimports)
-        externs = dict.fromkeys(externs)
-        incdirs = {}
+        # Ordering matters: it ends up in the order of the libraries, include directories, etc. of the extension.
+        cimports = OrderedSet(cimports)
+        externs = OrderedSet(externs)
+        incdirs = OrderedSet()
         for include in self.included_files(filename):
             included_cimports, included_externs, included_incdirs = self.cimports_externs_incdirs(include)
-            cimports.update(dict.fromkeys(included_cimports))
-            externs.update(dict.fromkeys(included_externs))
+            cimports.update(included_cimports)
+            externs.update(included_externs)
             incdirs.update(included_incdirs)
         externs, incdir = normalize_existing(filename, externs)
         if incdir:
-            incdirs[incdir] = None
+            incdirs.add(incdir)
         return tuple(cimports), externs, incdirs
 
     def cimports(self, filename):
@@ -646,7 +645,7 @@ class DependencyTree:
         if externs:
             externs = _make_relative(externs, basedir)
             if 'depends' in kwds:
-                kwds['depends'] = list(dict.fromkeys([*kwds['depends'], *externs]))
+                kwds['depends'] = list(set_dedup([*kwds['depends'], *externs]))
             else:
                 kwds['depends'] = list(externs)
         # Add include_dirs to ensure that the C compiler will find the
