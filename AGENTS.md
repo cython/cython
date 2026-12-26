@@ -13,8 +13,8 @@ General contributor guidelines: https://github.com/cython/cython/blob/master/doc
 
 - Cython has no required external dependencies to run as a Python package.
 - Compiling the generated C/C++ code and running the test suite require a **C compiler**.
-- Minimum supported Python version: `<TBD, e.g. 3.x>`. Do not use syntax or standard library features
-  newer than this.
+- The minimum supported Python version is defined as `PYTHON_REQUIRES` in the file `setup.py`.
+  Do not use syntax or standard library features newer than this.
 - To allow running the complete test suite, install the packages listed in `test-requirements.txt`:
 
 ```bash
@@ -23,8 +23,8 @@ python3 -m pip install -r test-requirements.txt
 
 ## Repository layout
 
-- Cython sources (compiler, utilities, and `Shadow.py`) live under `Cython/`.
-- Utility C code is stored in `Cython/Utility/`. Edit it there, not in generated output.
+- Cython sources (compiler, build support, utilities, and `Shadow.py`) live under `Cython/`.
+- Utility code in C, C++ and Cython is stored in `Cython/Utility/`. Edit it there, not in generated output.
 - Tests live in subdirectories of `tests/`.
 - Generated C/C++ files are produced by the build or test run. Do not edit them by hand. Change the
   Cython source that generates them and regenerate.
