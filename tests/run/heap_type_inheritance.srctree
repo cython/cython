@@ -1,0 +1,52 @@
+# mode: run
+
+# Unset any global override of Py_LIMITED_API and any CYTHON_ defines
+UNSET CFLAGS -DPy_LIMITED_API -DCYTHON_
+PYTHON setup.py build_ext --inplace -j2
+PYTHON run_test.py
+
+###################### setup.py ################################
+
+from setuptools import setup
+from Cython.Build import cythonize
+
+setup(
+    ext_modules = cythonize("*.pyx")
+)
+
+##################### use_type_specs.pxd ##########################
+
+cdef class HeapType:
+    pass
+
+##################### use_type_specs.pyx ##########################
+
+# distutils: define_macros=CYTHON_USE_TYPE_SPECS=1
+
+cdef class HeapType:
+    pass
+
+#################### no_type_specs.pyx #############################
+
+# distutils: define_macros=CYTHON_USE_TYPE_SPECS=0
+
+from use_type_specs cimport HeapType
+
+cdef class StaticType(HeapType):  # BAD!
+    pass
+
+################### run_test.py ##################################
+
+import warnings
+
+with warnings.catch_warnings():
+    warnings.simplefilter("error")
+    try:
+        import no_type_specs
+    except RuntimeWarning as e:
+        assert (e.args[0].startswith(
+                "Base class 'use_type_specs.HeapType' is a heap type while type 'no_type_specs.StaticType' is a static type"
+        )), e.args
+    else:
+        assert False, "Should have raised"
+
