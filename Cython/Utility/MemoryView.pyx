@@ -132,7 +132,7 @@ cdef class array:
     cdef:
         char *data
         Py_ssize_t len
-        char *format
+        const char *format
         int ndim
         Py_ssize_t *_shape
         Py_ssize_t *_strides
@@ -220,7 +220,7 @@ cdef class array:
         info.suboffsets = NULL
         info.itemsize = self.itemsize
         info.readonly = 0
-        info.format = self.format if flags & PyBUF_FORMAT else NULL
+        info.format = <char*>self.format if flags & PyBUF_FORMAT else NULL
         info.obj = self
 
     def __dealloc__(array self):
@@ -584,7 +584,7 @@ cdef class memoryview:
             info.suboffsets = NULL
 
         if flags & PyBUF_FORMAT:
-            info.format = self.view.format
+            info.format = <char*>self.view.format
         else:
             info.format = NULL
 
