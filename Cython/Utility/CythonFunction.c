@@ -488,8 +488,10 @@ __Pyx_CyFunction_set_defaults(PyObject *op_in, PyObject* value, void *context) {
                         "__defaults__ must be set to a tuple object");
         return -1;
     }
-    PyErr_WarnEx(PyExc_RuntimeWarning, "changes to cyfunction.__defaults__ will not "
-                 "currently affect the values used in function calls", 1);
+    if (unlikely(PyErr_WarnEx(PyExc_RuntimeWarning, "changes to cyfunction.__defaults__ will not "
+                 "currently affect the values used in function calls", 1) < 0)) {
+        return -1;
+    }
     Py_INCREF(value);
     __Pyx_BEGIN_CRITICAL_SECTION(op_in);
     __Pyx_Py_XDECREF_SET(op->defaults_tuple, value);
@@ -535,8 +537,10 @@ __Pyx_CyFunction_set_kwdefaults(PyObject *op_in, PyObject* value, void *context)
                         "__kwdefaults__ must be set to a dict object");
         return -1;
     }
-    PyErr_WarnEx(PyExc_RuntimeWarning, "changes to cyfunction.__kwdefaults__ will not "
-                 "currently affect the values used in function calls", 1);
+    if (unlikely(PyErr_WarnEx(PyExc_RuntimeWarning, "changes to cyfunction.__kwdefaults__ will not "
+                 "currently affect the values used in function calls", 1) < 0)) {
+        return -1;
+    }
     Py_INCREF(value);
     __Pyx_BEGIN_CRITICAL_SECTION(op_in);
     __Pyx_Py_XDECREF_SET(op->defaults_kwdict, value);
