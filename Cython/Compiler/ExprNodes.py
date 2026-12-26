@@ -1151,6 +1151,8 @@ class ExprNode(Node):
               and src_type != dst_type
               and not dst_type.assignable_from(src_type)):
             src = coerce_from_soft_complex(src, dst_type, env)
+        elif dst_type.is_ctuple and src_type.is_ctuple and dst_type.differs_only_in_bint(src_type):
+            src = CoerceBintsInCTupleNode(src, dst_type, env)
         else:
             # neither src nor dst are py types
             # Added the string comparison, since for c types that
@@ -15638,6 +15640,24 @@ class CoerceToComplexNode(CoercionNode):
 
     def analyse_types(self, env):
         return self
+
+
+class CoerceBintsInCTupleNode(CoercionNode):
+    # Converts between ctuples that differ only in using "bint" or "int" for some items.
+
+    def __init__(self, arg, dst_type, env):
+        super().__init__(arg.coerce_to_simple(env))
+        self.type = dst_type
+        self.is_temp = True
+
+    def generate_result_code(self, code):
+        arg = self.arg.result()
+        items = zip(self.type.components, self.arg.type.components)
+        for i, (dst_item, src_item) in enumerate(items):
+            value = f"{arg}.f{i}"
+            if dst_item != src_item:
+                value = f"({value} != 0)"
+            code.putln(f"{self.result()}.f{i} = {value};")
 
 
 def coerce_from_soft_complex(arg, dst_type, env):

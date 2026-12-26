@@ -5256,6 +5256,12 @@ class CTupleType(CType):
         else:
             return self.base_declaration_code(self.cname, entity_code)
 
+    def differs_only_in_bint(self, other_type):
+        return self != other_type and self.size == other_type.size and all(
+            item == other_item or {item, other_item} == {c_bint_type, c_int_type}
+            for item, other_item in zip(self.components, other_type.components)
+        )
+
     def can_coerce_to_pyobject(self, env):
         for component in self.components:
             if not component.can_coerce_to_pyobject(env):

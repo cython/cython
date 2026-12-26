@@ -342,3 +342,16 @@ def test_convert_bint_and_int_items(a, b):
     cdef (int, int) ab = a
     cdef (bint, int) cd = b
     return ab, cd
+
+
+def test_assign_between_bint_and_int_items(int x, int y):
+    """
+    >>> test_assign_between_bint_and_int_items(3, 4)
+    ((True, 4), (1, 4), (1, 1))
+    >>> test_assign_between_bint_and_int_items(0, 0)
+    ((False, 0), (0, 0), (0, 0))
+    """
+    cdef (bint, int) found = two_ints(x, y)
+    cdef (int, int) pair = found
+    cdef (int, int) flags = two_bints(x, y)
+    return found, pair, flags
