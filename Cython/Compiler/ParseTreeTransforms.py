@@ -3035,7 +3035,7 @@ class AnalyseExpressionsTransform(CythonTransform):
         # Thus, it's not completely correct to just ignore the source files when sorting the line numbers,
         # but it also doesn't hurt much for the moment. Eventually, we might need different CodeObjects
         # even within a single function if it uses code from different sources / line number ranges.
-        positions: list = sorted(
+        positions: list[tuple] = sorted(
             self.positions.pop(),
             key=itemgetter(1, 2),  # (line, column)
             # Build ranges backwards to know the end column before we see the start column in the same line.
