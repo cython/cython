@@ -231,6 +231,29 @@ c_code = "static void init_%s(void) { return; }" % name
 - Avoid long type annotations and complex typing constructs.
 - Avoid type annotations that needlessly constrain the type of input.
 
+### Utility code
+
+- Most dynamically generated code is written out line by line from Python code.
+- Larger sections of generated code are stored verbatimly in utility code files under `Cython/Utility/`.
+- Utility code files are valid source files in the file format given by their extensions:
+  `.c` for C code, `.cpp` for C++ code, `.pyx` and `.pxd` for Cython code.
+- The files are split into multiple named sections by a header comment line, e.g. `////////// name.type ////////` in C files.
+  The Cython utility code files use `# as header comment character.
+- Utility code is referenced for inclusion by its utility code file name and section header name.
+- Multiple chunks with the same header section name contribute to the same section.
+- The `.type` part of the header line defines the code's position in the generated output code files.
+  The plain name without type extension is followed by the main implementation body.
+  `.proto` contains initial declarations.
+  `.export` contains shared declarations that are exported by a shared utility code module (if enabled).
+  `.init` and `.cleanup` insert the code into the module init or cleanup functions respectively.
+  `.module_state_*` inserts code into the module state declaration and GC traversal code.
+- Tags add information about the code sections.
+  `//@requires:` defines a depenency on other utility code sections, given as an optional `filename::`
+  and a section name either in that referenced file or the current file, if no filename is given.
+  `//@substitute:` lets the utility code parser make automatic replacements, either from the `Naming.py` module
+  (`//@substitute: naming`) or via the Tempita template engine (`@substitute: tempita`).
+  `//@proto_block` moves a `.proto` section to a different output place.
+
 ## Definition of done
 
 Before a change is ready, check that it:
