@@ -6825,6 +6825,8 @@ class InPlaceAssignmentNode(AssignmentNode):
         # When assigning to a fully indexed buffer or memoryview, coerce the rhs
         if self.lhs.is_memview_index or self.lhs.is_buffer_access:
             self.rhs = self.rhs.coerce_to(self.lhs.type, env)
+            if self.is_float_buffer_divmod():
+                self.rhs = self.rhs.coerce_to_simple(env)
         elif self.lhs.type.is_string and self.operator in '+-':
             # use pointer arithmetic for char* LHS instead of string concat
             self.rhs = self.rhs.coerce_to(PyrexTypes.c_py_ssize_t_type, env)
@@ -6840,7 +6842,9 @@ class InPlaceAssignmentNode(AssignmentNode):
             c_op = "/"
         elif c_op == "**":
             error(self.pos, "No C inplace power operator")
-        if lhs.is_buffer_access or lhs.is_memview_index:
+        if self.is_float_buffer_divmod():
+            self.generate_float_buffer_divmod(code)
+        elif lhs.is_buffer_access or lhs.is_memview_index:
             if lhs.type.is_pyobject:
                 error(self.pos, "In-place operators not allowed on object buffers in this release.")
             if c_op in ('/', '%') and lhs.type.is_int and not code.globalstate.directives['cdivision']:
@@ -6856,6 +6860,39 @@ class InPlaceAssignmentNode(AssignmentNode):
         lhs.free_subexpr_temps(code)
         rhs.generate_disposal_code(code)
         rhs.free_temps(code)
+
+    def is_float_buffer_divmod(self):
+        # C has no in-place operators for '//' and '%' on floating point numbers.
+        return (
+            self.operator in ('//', '%')
+            and (self.lhs.is_buffer_access or self.lhs.is_memview_index)
+            and self.lhs.type.is_float
+        )
+
+    def generate_float_buffer_divmod(self, code):
+        from . import ExprNodes
+        lhs, rhs = self.lhs, self.rhs
+        cdivision = code.globalstate.directives['cdivision']
+        buffer_entry, ptrexpr = lhs.buffer_lookup_code(code)
+        ptr = code.funcstate.allocate_temp(buffer_entry.buf_ptr_type, manage_ref=False)
+        code.putln(f"{ptr} = {ptrexpr};")
+
+        binop = ExprNodes.binop_node(
+            self.pos, self.operator,
+            operand1=ExprNodes.RawCNameExprNode(lhs.pos, lhs.type, f"(*{ptr})"),
+            operand2=ExprNodes.RawCNameExprNode(rhs.pos, rhs.type, rhs.result()),
+        )
+        binop.type = lhs.type
+        binop.cdivision = cdivision or None
+        binop.in_nogil_context = lhs.in_nogil_context
+        binop.zerodivision_check = not cdivision and (
+            not rhs.has_constant_result() or rhs.constant_result == 0)
+        binop.generate_evaluation_code(code)
+        code.putln(f"*{ptr} = {binop.result()};")
+
+        binop.generate_disposal_code(code)
+        binop.free_temps(code)
+        code.funcstate.release_temp(ptr)
 
     def annotate(self, code):
         self.lhs.annotate(code)
