@@ -392,3 +392,31 @@ def test_overriden_sorted():
     l = []
     sorted = _sorted
     assert sorted(l) == "Custom sorted", sorted(l)
+
+def test_dict():
+    """
+    >>> test_dict()
+    (1, 2, 'int', 'int')
+    (3, 4, 'int', 'int')
+    (1, 'int')
+    (3, 'int')
+    (2, 'int')
+    (4, 'int')
+    """
+    d: dict[cython.int, cython.int] = {1: 2, 3: 4}
+    for k, v in sorted(d.items()):
+        print(k, v, cython.typeof(k), cython.typeof(v))
+    for key in sorted(d.keys()):
+        print(key, cython.typeof(key))
+    for val in sorted(d.values()):
+        print(val, cython.typeof(key))
+
+def test_infer_for_loop_variables():
+    """
+    >>> test_infer_for_loop_variables()
+    (1, 'a', 'int', 'str object')
+    (2, 'b', 'int', 'str object')
+    """
+    l: list[tuple[cython.int, str]] = [(1, 'a'), (2, 'b')]
+    for i, ch in sorted(l):
+        print(i, ch, cython.typeof(i), cython.typeof(ch) + (' object' if not cython.compiled else ''))
