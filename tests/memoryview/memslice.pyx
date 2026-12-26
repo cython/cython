@@ -2237,6 +2237,62 @@ cdef _test_scalar_slice_assignment(slice_1d m, slice_2d m2):
             assert m2[i, j] == 3, s[i, j]
 
 @testcase
+def test_contig_scalar_to_slice_with_gaps(int k):
+    """
+    Contiguous memoryviews can have slices that are not contiguous.
+
+    >>> test_contig_scalar_to_slice_with_gaps(0)
+    >>> test_contig_scalar_to_slice_with_gaps(1)
+    >>> test_contig_scalar_to_slice_with_gaps(2)
+    """
+    cdef int[:, :, ::1] c = array((3, 4, 5), sizeof(int), 'i')
+    cdef int[::1, :, :] f = array((3, 4, 5), sizeof(int), 'i', mode='fortran')
+    cdef int[:, ::1] c_slice
+    cdef int[::1, :] f_slice
+
+    def check(name, condition):
+        cdef Py_ssize_t x, y, z
+        for x in range(3):
+            for y in range(4):
+                for z in range(5):
+                    expected = 1 if condition(x, y, z) else 0
+                    assert c[x, y, z] == expected, f"C {name}: {x}, {y}, {z}"
+                    assert f[x, y, z] == expected, f"Fortran {name}: {x}, {y}, {z}"
+        c[...] = 0
+        f[...] = 0
+
+    c[...] = 1
+    f[...] = 1
+    check("[...]", lambda x, y, z: True)
+
+    c[k] = 1
+    f[k] = 1
+    check("[k]", lambda x, y, z: x == k)
+
+    c[:, k] = 1
+    f[:, k] = 1
+    check("[:, k]", lambda x, y, z: y == k)
+
+    c[..., k] = 1
+    f[..., k] = 1
+    check("[..., k]", lambda x, y, z: z == k)
+
+    c[:, k, 1:3] = 1
+    f[:, k, 1:3] = 1
+    check("[:, k, 1:3]", lambda x, y, z: y == k and 1 <= z < 3)
+
+    c[k, :, k] = 1
+    f[k, :, k] = 1
+    check("[k, :, k]", lambda x, y, z: x == k and z == k)
+
+    c_slice = c[:, k]
+    c_slice[...] = 1
+    f_slice = f[:, k]
+    f_slice[...] = 1
+    check("slice[...]", lambda x, y, z: y == k)
+
+
+@testcase
 def test_contig_scalar_to_slice_assignment():
     """
     >>> test_contig_scalar_to_slice_assignment()
