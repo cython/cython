@@ -146,6 +146,20 @@ static int __Pyx_PyType_Ready(PyTypeObject *t) {
 
 #else
     int r;
+    {
+        PyTypeObject *base = __Pyx_PyType_GetSlot(t, tp_base, PyTypeObject*);
+        if (base && unlikely(PyType_GetFlags(base) & Py_TPFLAGS_HEAPTYPE)) {
+            if (PyErr_WarnFormat(
+                    PyExc_RuntimeWarning,
+                    1,
+                    "Base class '%.200s' is a heap type while type '%.200s' is a static type. "
+                    "This is very unlikely to work correctly. Set the C-flag CYTHON_USE_TYPE_SPECS=1 "
+                    "to build the module containing '%.200s' using heap types.",
+                    base->tp_name, t->tp_name, t->tp_name) < 0) {
+                return -1;
+            }
+        }
+    }
 
     if (!__Pyx_PyType_HasMultipleInheritance(t)) {
         // shortcut - if none of the base classes do multiple inheritance then we don't need to
