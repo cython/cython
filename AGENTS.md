@@ -248,7 +248,7 @@ c_code = "static void init_%s(void) { return; }" % name
   `.init` and `.cleanup` insert the code into the module init or cleanup functions respectively.
   `.module_state_*` inserts code into the module state declaration and GC traversal code.
 - Tags add information about the code sections.
-  `//@requires:` defines a depenency on other utility code sections, given as an optional `filename::`
+  `//@requires:` defines a dependency on other utility code sections, given as an optional `filename::`
   and a section name either in that referenced file or the current file, if no filename is given.
   `//@substitute:` lets the utility code parser make automatic replacements, either from the `Naming.py` module
   (`//@substitute: naming`) or via the Tempita template engine (`@substitute: tempita`).
