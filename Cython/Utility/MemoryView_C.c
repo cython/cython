@@ -994,39 +994,40 @@ static CYTHON_INLINE int __pyx_memoryview_slice_memviewslice(
             step = 1;
         }
 
-        // check our bounds and set defaults
+        // Check our bounds and set defaults, see CPython's PySlice_AdjustIndices().
+        // For a negative step, -1 is the exclusive position before the first item.
+        Py_ssize_t lower = negative_step ? -1 : 0;
+        Py_ssize_t upper = negative_step ? shape - 1 : shape;
         if (have_start) {
             if (start < 0) {
                 start += shape;
-                if (start < 0) {
-                    start = 0;
-                }
+                if (start < 0) start = lower;
             } else if (start >= shape) {
-                start = negative_step ? (shape - 1) : shape;
+                start = upper;
             }
         } else {
-            start = negative_step ? (shape - 1) : 0;
+            start = negative_step ? upper : lower;
         }
         if (have_stop) {
             if (stop < 0) {
                 stop += shape;
-                if (stop < 0) {
-                    stop = 0;
-                }
-            } else if (stop > shape) {
-                stop = shape;
+                if (stop < 0) stop = lower;
+            } else if (stop >= shape) {
+                stop = upper;
             }
         } else {
-            stop = negative_step ? -1 : shape;
+            stop = negative_step ? lower : upper;
         }
 
-        // len = ceil( (stop - start) / step )
-        Py_ssize_t new_shape = (stop - start) / step;
-        if ((stop - start) - step * new_shape) {
-            ++new_shape;
+        Py_ssize_t new_shape = 0;
+        if (negative_step) {
+            if (stop < start) new_shape = (stop - start + 1) / step + 1;
+        } else {
+            if (start < stop) new_shape = (stop - start - 1) / step + 1;
         }
-        if (new_shape < 0) {
-            new_shape = 0;
+        if (new_shape == 0) {
+            // Keep the data pointer inside of the buffer.
+            start = 0;
         }
 
         // shape/strides/suboffsets
