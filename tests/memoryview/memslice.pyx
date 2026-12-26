@@ -1739,6 +1739,33 @@ def test_memslice_prange(arg):
                 assert src[i, j, k] == dst[i, j, k], (src[i, j, k] == dst[i, j, k])
 
 @testcase
+def test_memslice_prange_len(int[:] data, int[:] step_data):
+    """
+    >>> test_memslice_prange_len(IntMockBuffer("A", range(1, 6), shape=(5,)), IntMockBuffer("S", range(2), shape=(2,)))
+    acquired A
+    acquired S
+    released A
+    released S
+    (15, 15, 9, 15)
+    """
+    cdef Py_ssize_t i
+    cdef int s1 = 0, s2 = 0, s3 = 0, s4 = 0
+
+    for i in prange(len(data), nogil=True):
+        s1 += data[i]
+
+    for i in prange(0, len(data), nogil=True):
+        s2 += data[i]
+
+    for i in prange(0, len(data), len(step_data), nogil=True):
+        s3 += data[i]
+
+    for i in prange(len(data) - 1, -1, -1, nogil=True):
+        s4 += data[i]
+
+    return s1, s2, s3, s4
+
+@testcase
 def test_clean_temps_prange(int[:, :] buf):
     """
     Try to access a buffer out of bounds in a parallel section, and make sure any
