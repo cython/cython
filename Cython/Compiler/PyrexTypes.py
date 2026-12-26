@@ -5228,6 +5228,8 @@ class CEnumType(CIntLike, CType, EnumMixin):
 
 class CTupleType(CType):
     # components [PyrexType]
+    # cname      string    C name, part of the signatures that modules compare when they cimport functions
+    # name       string    like cname, but tells "bint" and "int" components apart
 
     is_ctuple = True
     exception_check = True
@@ -5245,6 +5247,10 @@ class CTupleType(CType):
         self.components = components
         self.equivalent_type = tuple_type
         self.size = len(components)
+        self.name = cname
+        if c_bint_type in get_all_subtypes(self):
+            # In C, "bint" is just an "int", but the two convert differently.
+            self.name += "__as_" + type_list_identifier(components, pyrex=True)
 
     def __str__(self):
         return "(%s)" % ", ".join(str(c) for c in self.components)
@@ -5255,6 +5261,13 @@ class CTupleType(CType):
             return "%s %s" % (str(self), entity_code)
         else:
             return self.base_declaration_code(self.cname, entity_code)
+
+    def specialization_name(self):
+        return self.name
+
+    def same_as_resolved_type(self, other_type):
+        # Tuples that only differ in "bint" and "int" components are the same type in C.
+        return (other_type.is_ctuple and self.cname == other_type.cname) or other_type is error_type
 
     def can_coerce_to_pyobject(self, env):
         for component in self.components:
@@ -5279,7 +5292,7 @@ class CTupleType(CType):
                 return False
 
         if self._convert_to_py_code is None:
-            self.to_py_function = f"{Naming.convert_func_prefix}_to_py_{self.cname}"
+            self.to_py_function = f"{Naming.convert_func_prefix}_to_py_{self.name}"
             context = dict(
                 struct_type_decl=self.empty_declaration_code(),
                 components=self.components,
@@ -5303,7 +5316,7 @@ class CTupleType(CType):
                 return False
 
         if self._convert_from_py_code is None:
-            self.from_py_function = f"{Naming.convert_func_prefix}_from_py_{self.cname}"
+            self.from_py_function = f"{Naming.convert_func_prefix}_from_py_{self.name}"
             context = dict(
                 struct_type_decl=self.empty_declaration_code(),
                 components=self.components,
@@ -6295,6 +6308,9 @@ def _spanning_type(type1, type2):
         if type1.is_extension_type and type1.typeobj_is_imported():
             # external types are unsafe, so we use PyObject instead
             return py_object_type
+        if type2.is_ctuple and type1.name != type2.name:
+            # same type in C, but "bint" and "int" components convert differently
+            return py_object_type
         return type1
     elif type2.assignable_from(type1):
         if type2.is_extension_type and type2.typeobj_is_imported():
@@ -6499,8 +6515,8 @@ def typecast(to_type, from_type, expr_code):
         #print "typecast: to", to_type, "from", from_type ###
         return to_type.cast_code(expr_code)
 
-def type_list_identifier(types):
-    return cap_length('__and_'.join(type_identifier(type) for type in types))
+def type_list_identifier(types, pyrex=False):
+    return cap_length('__and_'.join(type_identifier(type, pyrex=pyrex) for type in types))
 
 _special_type_characters = {
     '__': '__dunder',
