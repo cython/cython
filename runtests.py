@@ -1625,9 +1625,9 @@ class CythonCompileTestCase(unittest.TestCase):
 
 class CythonRunTestCase(CythonCompileTestCase):
     def setUp(self):
+        super().setUp()
         from Cython.Compiler import Options
         Options.clear_to_none = False
-        super().setUp()
 
     def description_name(self):
         and_ = "and " if WITH_COMPILE else ""
@@ -1824,13 +1824,13 @@ class CythonUnitTestCase(CythonRunTestCase):
 
 class CythonPyregrTestCase(TimedTest, CythonRunTestCase):
     def setUp(self):
+        super().setUp()
         from Cython.Compiler import Options
         Options.error_on_unknown_names = False
         Options.error_on_uninitialized = False
         Options._directive_defaults.update(dict(
             binding=True, always_allow_keywords=True,
             set_initial_path="SOURCEFILE"))
-        super().setUp()
 
     def related_files(self, test_directory, module_name):
         return _list_pyregr_data_files(test_directory)
