@@ -201,9 +201,9 @@ jobs:
 
       - name: Build sdist
         run: |
-          pip install --upgrade wheel setuptools
-          python setup.py sdist
-          python setup.py bdist_wheel --no-cython-compile
+          pip install --upgrade build
+          python -m build --sdist
+          NO_CYTHON_COMPILE=true python -m build --wheel
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
