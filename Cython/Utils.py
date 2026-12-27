@@ -576,13 +576,9 @@ class OrderedSet:
 
 
 def set_dedup(it):
-    """Deduplicate the items in an iterable using a set.
+    """Deduplicate the items in an iterable using an ordered dict.
     """
-    seen = set()
-    for item in it:
-        if item not in seen:
-            seen.add(item)
-            yield item
+    return dict.fromkeys(it)
 
 
 # Class decorator that adds a metaclass and recreates the class with it.
