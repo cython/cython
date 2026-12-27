@@ -1,6 +1,10 @@
+import multiprocessing
 import os
+import shutil
+import sysconfig
 import tempfile
 import unittest
+from unittest import mock
 from Cython.Shadow import inline
 from Cython.Build.Inline import safe_type, cymeit
 from Cython.TestUtils import CythonTest, TimedTest
@@ -14,6 +18,21 @@ except Exception:
 test_kwds = dict(force=True, quiet=True)
 
 global_value = 100
+
+def build_inline_together(barrier, lib_dir):
+    from Cython.Build import Inline
+    cythonize = Inline.cythonize
+
+    def cythonize_together(*args, **kwargs):
+        # Wait until all processes are about to build the module.
+        barrier.wait(60)
+        return cythonize(*args, **kwargs)
+
+    with mock.patch.object(Inline, 'cythonize', cythonize_together):
+        result = Inline.cython_inline("return a + b", a=1, b=2, lib_dir=lib_dir, quiet=True)
+    if result != 3:
+        raise AssertionError(f"wrong result: {result!r}")
+
 
 class TestInline(CythonTest):
     def setUp(self):
@@ -102,6 +121,30 @@ class TestInline(CythonTest):
         f = inline(inline_mulcode)['f']
         self.assertEqual(f(5, 2), 10)
         self.assertEqual(f(5, 3), 15)
+
+    def test_concurrent_builds(self):
+        # Processes that build the same module in the same directory must not get in each other's way.
+        temp_root = 'TEST_TMP' if os.path.isdir('TEST_TMP') else None
+        lib_dir = os.path.abspath(tempfile.mkdtemp(prefix='cython_inline_', dir=temp_root))
+        self.addCleanup(shutil.rmtree, lib_dir, ignore_errors=True)
+        context = multiprocessing.get_context('spawn')
+        barrier = context.Barrier(4)
+        processes = [
+            context.Process(target=build_inline_together, args=(barrier, lib_dir))
+            for _ in range(barrier.parties)
+        ]
+        for process in processes:
+            process.start()
+            self.addCleanup(process.join, 10)
+            self.addCleanup(process.kill)
+        for process in processes:
+            process.join(120)
+        self.assertEqual([process.exitcode for process in processes], [0] * len(processes))
+        # No build directories are left, and the source and C files stay next to the module.
+        names = os.listdir(lib_dir)
+        self.assertEqual([name for name in names if os.path.isdir(os.path.join(lib_dir, name))], [])
+        module_ext = os.path.splitext(sysconfig.get_config_var('EXT_SUFFIX'))[1]
+        self.assertEqual(sorted(os.path.splitext(name)[1] for name in names), sorted(['.c', '.pyx', module_ext]), names)
 
     @unittest.skipIf(not has_numpy, "NumPy is not available")
     def test_numpy(self):

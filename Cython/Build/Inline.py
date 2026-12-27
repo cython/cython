@@ -3,8 +3,11 @@ import hashlib
 import inspect
 import os
 import re
+import shutil
 import sys
+import tempfile
 import time
+from contextlib import contextmanager
 
 from distutils.core import Distribution, Extension
 from distutils.command.build_ext import build_ext
@@ -30,6 +33,31 @@ def load_dynamic(name, path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@contextmanager
+def _build_directory(lib_dir):
+    # A temporary directory in 'lib_dir' in which no other process builds the same module.
+    build_dir = tempfile.mkdtemp(prefix='build-', dir=lib_dir)
+    try:
+        yield build_dir
+    finally:
+        shutil.rmtree(build_dir, ignore_errors=True)
+
+
+def _publish_file(path, target, keep_existing=True):
+    """Move a finished file into place, replacing a file of the same name.
+
+    Other processes that build the same module at the same time move their files into
+    place as well.  On Windows, a file cannot be replaced while another process uses it,
+    e.g. a module that it has loaded.  Unless 'keep_existing' is false, we then keep
+    that file from another build.
+    """
+    try:
+        os.replace(path, target)
+    except PermissionError:
+        if not (keep_existing and os.path.isfile(target)):
+            raise
 
 
 class UnboundSymbols(EnvTransform, SkipDeclarations):
@@ -213,8 +241,7 @@ def cython_inline(code, get_type=unsafe_type,
         lib_dir = os.path.abspath(lib_dir)
         module_path = os.path.join(lib_dir, module_name + cython_inline.so_ext)
 
-        if not os.path.exists(lib_dir):
-            os.makedirs(lib_dir)
+        os.makedirs(lib_dir, exist_ok=True)
         if force or not os.path.isfile(module_path):
             cflags = []
             define_macros = []
@@ -244,29 +271,34 @@ def __invoke(%(params)s):
                    'func_body': func_body }
             for key, value in literals.items():
                 module_code = module_code.replace(key, value)
-            pyx_file = os.path.join(lib_dir, module_name + '.pyx')
-            fh = open(pyx_file, 'w')
-            try:
-                fh.write(module_code)
-            finally:
-                fh.close()
-            extension = Extension(
-                name=module_name,
-                sources=[pyx_file],
-                include_dirs=c_include_dirs or None,
-                extra_compile_args=cflags or None,
-                define_macros=define_macros or None,
-            )
-            if build_extension is None:
-                build_extension = _get_build_extension()
-            build_extension.extensions = cythonize(
-                [extension],
-                include_path=cython_include_dirs or ['.'],
-                compiler_directives=cython_compiler_directives,
-                quiet=quiet)
-            build_extension.build_temp = os.path.dirname(pyx_file)
-            build_extension.build_lib  = lib_dir
-            build_extension.run()
+            # Other processes may build the same module in 'lib_dir' at the same time.  Write its source
+            # and build it in a directory of its own, and only move the finished files into 'lib_dir'.
+            # Cython writes the C file in one step.
+            with _build_directory(lib_dir) as build_dir:
+                pyx_file = os.path.join(lib_dir, module_name + '.pyx')
+                new_pyx_file = os.path.join(build_dir, module_name + '.pyx')
+                with open(new_pyx_file, 'w') as fh:
+                    fh.write(module_code)
+                _publish_file(new_pyx_file, pyx_file)
+                extension = Extension(
+                    name=module_name,
+                    sources=[pyx_file],
+                    include_dirs=c_include_dirs or None,
+                    extra_compile_args=cflags or None,
+                    define_macros=define_macros or None,
+                )
+                if build_extension is None:
+                    build_extension = _get_build_extension()
+                build_extension.extensions = cythonize(
+                    [extension],
+                    include_path=cython_include_dirs or ['.'],
+                    compiler_directives=cython_compiler_directives,
+                    quiet=quiet)
+                build_extension.build_temp = build_dir
+                build_extension.build_lib = build_dir
+                build_extension.run()
+                _publish_file(os.path.join(build_dir, module_name + cython_inline.so_ext), module_path,
+                              keep_existing=not force)
 
         if sys.platform == 'win32':
             with os.add_dll_directory(os.path.abspath(lib_dir)):

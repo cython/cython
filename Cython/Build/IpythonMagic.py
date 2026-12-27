@@ -51,6 +51,7 @@ import time
 import copy
 import distutils.log
 import textwrap
+from contextlib import nullcontext
 
 IO_ENCODING = sys.getfilesystemencoding()
 
@@ -70,7 +71,7 @@ from IPython.utils.text import dedent
 
 from ..Shadow import __version__ as cython_version
 from ..Compiler.Errors import CompileError
-from .Inline import cython_inline, load_dynamic
+from .Inline import cython_inline, load_dynamic, _build_directory, _publish_file
 from .Dependencies import cythonize
 from ..Utils import captured_fd, print_captured
 
@@ -288,8 +289,7 @@ class CythonMagics(Magics):
         lib_dir = os.path.join(get_ipython_cache_dir(), 'cython')
         key = (code, line, sys.version_info, sys.executable, cython_version)
 
-        if not os.path.exists(lib_dir):
-            os.makedirs(lib_dir)
+        os.makedirs(lib_dir, exist_ok=True)
 
         if args.pgo:
             key += ('pgo',)
@@ -312,37 +312,46 @@ class CythonMagics(Magics):
             if not os.path.isfile(html_file):
                 need_cythonize = True
 
-        extension = None
-        if need_cythonize:
-            extensions = self._cythonize(module_name, code, lib_dir, args, quiet=args.quiet)
-            if extensions is None:
-                # Compilation failed and printed error message
-                return None
-            assert len(extensions) == 1
-            extension = extensions[0]
-            self._code_cache[key] = module_name
-
-            if args.pgo:
-                self._profile_pgo_wrapper(extension, lib_dir)
-
         def print_compiler_output(stdout, stderr, where):
             # On windows, errors are printed to stdout, we redirect both to sys.stderr.
             print_captured(stdout, where, "Content of stdout:\n")
             print_captured(stderr, where, "Content of stderr:\n")
 
-        get_stderr = get_stdout = None
-        try:
-            with captured_fd(1) as get_stdout:
-                with captured_fd(2) as get_stderr:
-                    self._build_extension(
-                        extension, lib_dir, pgo_step_name='use' if args.pgo else None, quiet=args.quiet)
-        except (distutils.errors.CompileError, distutils.errors.LinkError):
-            # Build failed, print error message from compiler/linker
-            print_compiler_output(get_stdout(), get_stderr(), sys.stderr)
-            return None
+        # Other processes may build the same module in 'lib_dir' at the same time.  Write its source
+        # and build it in a directory of its own, and only move the finished files into 'lib_dir'.
+        # Cython writes the C file in one step.  PGO builds stay in 'lib_dir': the profiling run
+        # writes its profile data when its process exits, and only a later build with the same
+        # object file paths uses it.
+        with _build_directory(lib_dir) if need_cythonize and not args.pgo else nullcontext(lib_dir) as build_dir:
+            extension = None
+            if need_cythonize:
+                extensions = self._cythonize(module_name, code, lib_dir, args, quiet=args.quiet, build_dir=build_dir)
+                if extensions is None:
+                    # Compilation failed and printed error message
+                    return None
+                assert len(extensions) == 1
+                extension = extensions[0]
+                self._code_cache[key] = module_name
 
-        # Build seems ok, but we might still want to show any warnings that occurred
-        print_compiler_output(get_stdout(), get_stderr(), sys.stdout)
+                if args.pgo:
+                    self._profile_pgo_wrapper(extension, lib_dir)
+
+            get_stderr = get_stdout = None
+            try:
+                with captured_fd(1) as get_stdout:
+                    with captured_fd(2) as get_stderr:
+                        self._build_extension(
+                            extension, build_dir, pgo_step_name='use' if args.pgo else None, quiet=args.quiet)
+            except (distutils.errors.CompileError, distutils.errors.LinkError):
+                # Build failed, print error message from compiler/linker
+                print_compiler_output(get_stdout(), get_stderr(), sys.stderr)
+                return None
+
+            # Build seems ok, but we might still want to show any warnings that occurred
+            print_compiler_output(get_stdout(), get_stderr(), sys.stdout)
+
+            if build_dir != lib_dir:
+                _publish_file(os.path.join(build_dir, module_name + self.so_ext), module_path)
 
         module = load_dynamic(module_name, module_path)
         self._import_all(module)
@@ -394,16 +403,20 @@ class CythonMagics(Magics):
         so_module_path = os.path.join(lib_dir, pgo_module_name + self.so_ext)
         load_dynamic(pgo_module_name, so_module_path)
 
-    def _cythonize(self, module_name, code, lib_dir, args, quiet=True):
+    def _cythonize(self, module_name, code, lib_dir, args, quiet=True, build_dir=None):
         pyx_file = os.path.join(lib_dir, module_name + '.pyx')
+        new_pyx_file = os.path.join(build_dir or lib_dir, module_name + '.pyx')
 
         c_include_dirs = args.include
         c_src_files = list(map(str, args.src))
         if 'numpy' in code:
             import numpy
             c_include_dirs.append(numpy.get_include())
-        with open(pyx_file, 'w', encoding='utf-8') as f:
+        with open(new_pyx_file, 'w', encoding='utf-8') as f:
             f.write(code)
+        if new_pyx_file != pyx_file:
+            # Other processes may write the same file at the same time.
+            _publish_file(new_pyx_file, pyx_file)
         extension = Extension(
             name=module_name,
             sources=[pyx_file] + c_src_files,

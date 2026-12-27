@@ -4,11 +4,15 @@
 
 
 import builtins
+import multiprocessing
 import os
 import io
+import shutil
 import sys
+import sysconfig
+import tempfile
 from contextlib import contextmanager
-from unittest import skipIf, SkipTest
+from unittest import mock, skipIf, SkipTest
 
 from Cython.Build import IpythonMagic
 from Cython.TestUtils import CythonTest
@@ -77,6 +81,28 @@ cdef extern from *:
 def doit():
     return a
 '''
+
+
+def build_cell_together(barrier, cache_dir):
+    from IPython.core.history import HistoryManager
+    HistoryManager.enabled = False
+    import IPython.testing.globalipapp
+    ip = IPython.testing.globalipapp.get_ipython()
+    ip.extension_manager.load_extension('cython')
+
+    cythonize = IpythonMagic.cythonize
+
+    def cythonize_together(*args, **kwargs):
+        # Wait until all processes are about to build the module.
+        barrier.wait(60)
+        return cythonize(*args, **kwargs)
+
+    with mock.patch.object(IpythonMagic, 'get_ipython_cache_dir', lambda: cache_dir), \
+            mock.patch.object(IpythonMagic, 'cythonize', cythonize_together):
+        ip.run_cell_magic('cython', '', code)
+    ip.ex('g = f(10)')
+    if ip.user_ns['g'] != 20:
+        raise AssertionError(f"wrong result: {ip.user_ns['g']!r}")
 
 
 class TestIPythonMagic(CythonTest):
@@ -148,6 +174,31 @@ class TestIPythonMagic(CythonTest):
         ip.run_cell_magic('cython', '', code)
         ip.ex('g = f(10)')
         self.assertEqual(ip.user_ns['g'], 20.0)
+
+    def test_cython_concurrent_builds(self):
+        # Processes that build the same cell in the same cache directory must not get in each other's way.
+        temp_root = 'TEST_TMP' if os.path.isdir('TEST_TMP') else None
+        cache_dir = os.path.abspath(tempfile.mkdtemp(prefix='cython_magic_', dir=temp_root))
+        self.addCleanup(shutil.rmtree, cache_dir, ignore_errors=True)
+        context = multiprocessing.get_context('spawn')
+        barrier = context.Barrier(4)
+        processes = [
+            context.Process(target=build_cell_together, args=(barrier, cache_dir))
+            for _ in range(barrier.parties)
+        ]
+        for process in processes:
+            process.start()
+            self.addCleanup(process.join, 10)
+            self.addCleanup(process.kill)
+        for process in processes:
+            process.join(120)
+        self.assertEqual([process.exitcode for process in processes], [0] * len(processes))
+        lib_dir = os.path.join(cache_dir, 'cython')
+        # No build directories are left, and the source and C files stay next to the module.
+        names = os.listdir(lib_dir)
+        self.assertEqual([name for name in names if os.path.isdir(os.path.join(lib_dir, name))], [])
+        module_ext = os.path.splitext(sysconfig.get_config_var('EXT_SUFFIX'))[1]
+        self.assertEqual(sorted(os.path.splitext(name)[1] for name in names), sorted(['.c', '.pyx', module_ext]), names)
 
     def test_cython_name(self):
         # The Cython module named 'mymodule' defines the function f.
