@@ -27,6 +27,7 @@ class TestCyCache(CythonTest):
 
     def tearDown(self):
         self.temp_dir.cleanup()
+        super().tearDown()
 
     def cache_files(self, file_glob):
         return glob.glob(os.path.join(self.cache_dir, file_glob))

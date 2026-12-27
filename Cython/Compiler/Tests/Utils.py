@@ -19,7 +19,7 @@ def restore_Options(backup):
         if getattr(Options, name, no_value) != orig_value:
             setattr(Options, name, orig_value)
     # strip Options from new keys that might have been added:
-    for name in vars(Options).keys():
+    for name in list(vars(Options)):
         if name not in backup:
             delattr(Options, name)
 
