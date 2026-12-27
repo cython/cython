@@ -222,8 +222,8 @@ class ControlFlow:
 
     def normalize(self):
         """Delete unreachable and orphan blocks."""
-        queue = {self.entry_point}
-        visited = set()
+        queue: set[ControlBlock] = {self.entry_point}
+        visited: set[ControlBlock] = set()
         while queue:
             root = queue.pop()
             visited.add(root)
@@ -231,7 +231,7 @@ class ControlFlow:
                 if child not in visited:
                     queue.add(child)
 
-        unreachable: set = self.blocks - visited
+        unreachable: set[ControlBlock] = self.blocks - visited
         block: ControlBlock
         for block in unreachable:
             block.detach()
