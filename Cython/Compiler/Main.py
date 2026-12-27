@@ -411,6 +411,12 @@ class Context:
             #import traceback
             #traceback.print_exc()
             raise self._report_decode_error(source_desc, e)
+        except LookupError as e:
+            # Unknown encoding in the coding declaration at the top
+            # of the source file.
+            raise error((source_desc, 1, 0),
+                        "Decoding error, missing or incorrect "
+                        "coding=<encoding-name> at top of source (%s)" % e)
 
         if Errors.get_errors_count() > num_errors:
             raise CompileError()
