@@ -395,7 +395,19 @@ class Context:
         # Parse the given source file and return a parse tree.
         num_errors = Errors.get_errors_count()
         try:
-            with source_desc.get_file_object() as f:
+            # Only opening the file can fail with an unknown encoding
+            # from the coding declaration. Keep the LookupError handler
+            # scoped to this call so that a LookupError (e.g. a KeyError)
+            # from the parser itself is not mistaken for a decoding issue.
+            source_file = source_desc.get_file_object()
+        except UnicodeDecodeError as e:
+            raise self._report_decode_error(source_desc, e)
+        except LookupError as e:
+            raise error((source_desc, 1, 0),
+                        "Decoding error, missing or incorrect "
+                        "coding=<encoding-name> at top of source (%s)" % e)
+        try:
+            with source_file as f:
                 from . import Parsing
                 s = PyrexScanner(f, source_desc, source_encoding = f.encoding,
                                  scope = scope, context = self)
@@ -411,12 +423,6 @@ class Context:
             #import traceback
             #traceback.print_exc()
             raise self._report_decode_error(source_desc, e)
-        except LookupError as e:
-            # Unknown encoding in the coding declaration at the top
-            # of the source file.
-            raise error((source_desc, 1, 0),
-                        "Decoding error, missing or incorrect "
-                        "coding=<encoding-name> at top of source (%s)" % e)
 
         if Errors.get_errors_count() > num_errors:
             raise CompileError()
