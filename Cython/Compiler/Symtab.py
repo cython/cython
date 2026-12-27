@@ -649,7 +649,7 @@ class Scope:
 
     def declare_type(self, name, type, pos,
             cname = None, visibility = 'private', api = 0, defining = 1,
-            shadow = 0, template = 0):
+            shadow = 0, assign_type_entry=True):
         # Add an entry for a type definition.
         if not cname:
             cname = name
@@ -661,7 +661,7 @@ class Scope:
             self.type_entries.append(entry)
 
         # don't replace an entry that's already set
-        if not template and getattr(type, "entry", None) is None:
+        if assign_type_entry and getattr(type, "entry", None) is None:
             type.entry = entry
 
         # here we would set as_variable to an object representing this type
@@ -2986,7 +2986,9 @@ class CppClassScope(Scope):
                                    entry.type.specialize(values),
                                    entry.pos,
                                    entry.cname,
-                                   template=1)
+                                   # Don't leak the entry on the resulting specialised type.
+                                   assign_type_entry=False,
+                                   )
             elif entry.type.is_cfunction:
                 for e in entry.all_alternatives():
                     scope.declare_cfunction(e.name,
