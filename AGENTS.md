@@ -231,6 +231,13 @@ c_code = "static void init_%s(void) { return; }" % name
 - Avoid long type annotations and complex typing constructs.
 - Avoid type annotations that needlessly constrain the type of input.
 
+### Code comments
+
+- Code comments are for humans to read. They target human readers who are generally familiar with the code base.
+- Use code comments sparsely only to explain intentations that are not obvious from the code itself.
+- Avoid comments that refer to code or implementation details that the change or PR replaces.
+  Use the commit comment (and, if relevant for the overall PR, the PR description) for this kind of explanation.
+
 ### Utility code
 
 - Most dynamically generated code is written out line by line from Python code.
