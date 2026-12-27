@@ -935,7 +935,12 @@ class IterationTransform(Visitor.EnvTransform):
         node.iterator.sequence = args[0]
 
         # recurse into loop to check for further optimisations
-        return UtilNodes.LetNode(temp, self._optimise_for_loop(node, node.iterator.sequence))
+        optimised_node = self._optimise_for_loop(node, args[0])
+        if (optimised_node is node and node.iterator.sequence is args[0]
+                and args[0].type.is_builtin_type):
+            # Plain iteration over a list or tuple assumes that it is not None.
+            node.iterator.sequence = args[0].as_none_safe_node("'NoneType' object is not iterable")
+        return UtilNodes.LetNode(temp, optimised_node)
 
     def _find_for_from_node_relations(self, neg_step_value, reversed):
         if reversed:

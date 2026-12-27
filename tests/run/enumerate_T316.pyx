@@ -247,3 +247,35 @@ def convert_target_enumerate_start(L, int n):
     cdef int a,b
     for a, b in enumerate(L, n):
         print a,b
+
+def py_enumerate_typed_list_none(x):
+    """
+    >>> py_enumerate_typed_list_none([3])
+    [(0, 3)]
+    >>> py_enumerate_typed_list_none(None)
+    Traceback (most recent call last):
+    TypeError: 'NoneType' object is not iterable
+    """
+    cdef list values = x
+    return [(i, value) for i, value in enumerate(values)]
+
+def py_enumerate_typed_tuple_none(x):
+    """
+    >>> py_enumerate_typed_tuple_none((3,))
+    0 3
+    >>> py_enumerate_typed_tuple_none(None)
+    Traceback (most recent call last):
+    TypeError: 'NoneType' object is not iterable
+    """
+    cdef tuple values = x
+    for i, value in enumerate(values, 0):
+        print i, value
+
+@cython.test_fail_if_path_exists("//NoneCheckNode")
+def py_enumerate_object_has_no_extra_check(x):
+    """
+    >>> py_enumerate_object_has_no_extra_check([3])
+    0 3
+    """
+    for i, value in enumerate(x):
+        print i, value
