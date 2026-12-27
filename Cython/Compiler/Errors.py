@@ -50,7 +50,7 @@ def context(position):
         "Please replace filename strings with Scanning.FileSourceDescriptor instances %r" % source)
     try:
         F = source.get_lines()
-    except UnicodeDecodeError:
+    except (UnicodeDecodeError, LookupError):
         # file has an encoding problem
         s = "[unprintable code]"
     else:
