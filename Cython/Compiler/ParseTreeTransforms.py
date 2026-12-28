@@ -455,7 +455,7 @@ class PostParse(ScopeTrackingTransform):
             # Visit these individually just to find out if anything disallowed is used
             # (accepting that it gets visited twice).
             for a in node.args:
-                self.visitchildren(a, exclude=['default'])
+                self.visitchildren(a, attrs=None, exclude=['default'])
             self.in_type_param = in_type_param
         return self.visit_FuncDefNode(node)
 
