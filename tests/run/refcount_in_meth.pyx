@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# mode: run
+# tag: refcount, gh6466
 
 __doc__=u"""
 >>> t = RefCountInMeth()
@@ -71,3 +73,56 @@ cdef class RefCountInMeth(object):
         v = self.c_get_value_if()
         return v==self.value
 
+
+cdef list events = []
+
+cdef class Item:
+    cdef Item child
+
+    def __init__(self, child=None):
+        self.child = child
+
+    def __dealloc__(self):
+        events.append("dealloc")
+
+    cdef object drop_child(self):
+        self.child = None
+
+    cdef object call(self, Item parent, arg=None):
+        global global_item
+        global_item = None
+        if parent is not None:
+            parent.child = None
+        events.append("end of call")
+
+    def call_attribute(self):
+        """
+        >>> Item(Item()).call_attribute()
+        ['end of call', 'dealloc']
+        """
+        events.clear()
+        self.child.call(self)
+        return events[:]
+
+    def replace_in_argument(self):
+        """
+        >>> Item(Item()).replace_in_argument()
+        ['end of call', 'dealloc']
+        """
+        events.clear()
+        self.child.call(None, self.drop_child())
+        return events[:]
+
+
+cdef Item global_item = None
+
+def call_global():
+    """
+    >>> call_global()
+    ['end of call', 'dealloc']
+    """
+    global global_item
+    global_item = Item()
+    events.clear()
+    global_item.call(None)
+    return events[:]

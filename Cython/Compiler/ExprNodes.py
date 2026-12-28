@@ -6511,6 +6511,9 @@ class SimpleCallNode(CallNode):
             # Take ownership of the object from which the attribute
             # was obtained, because we need to pass it as 'self'.
             self.self = function.obj
+            if self.self.type.is_extension_type and not env.nogil and not self.self.nonlocally_immutable():
+                # The method may replace the attribute or variable that holds the object.
+                self.self = self.self.coerce_to_temp(env)
             function.obj = CloneNode(self.self)
 
         func_type = self.function_type()
