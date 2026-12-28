@@ -125,7 +125,30 @@ class TestScanning(TimedTest):
             scanner.error("Oooops")
         self.assertEqual((scanner.sy, scanner.systring), (sy1, systring1))
 
+    def test_tentatively_scan_with_peek_and_put_back(self):
+        scanner = self.make_scanner()
+        self.assertEqual(scanner.systring, "a0")
+        pos0 = scanner.last_token_position_tuple
 
+        with Scanning.tentatively_scan(scanner) as errors:
+            self.assertEqual(scanner.peek(), ("IDENT", "a1"))
+            scanner.next()
+            self.assertEqual(scanner.systring, "a1")
+            a1_state = (scanner.sy, scanner.systring, scanner.last_token_position_tuple)
+            scanner.next()
+            self.assertEqual(scanner.systring, "a2")
+            scanner.put_back(*a1_state)
+            self.assertEqual(scanner.systring, "a1")
+            scanner.next()
+            self.assertEqual(scanner.systring, "a2")
+            scanner.error("rewind after peek and put_back")
+
+        self.assertTrue(errors)
+        self.assertEqual(scanner.systring, "a0")
+        self.assertEqual(scanner.last_token_position_tuple, pos0)
+        for expected in ("a1", "a2", "a3"):
+            scanner.next()
+            self.assertEqual(scanner.systring, expected)
 
 
 if __name__ == "__main__":
