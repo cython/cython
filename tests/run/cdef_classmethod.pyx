@@ -20,6 +20,24 @@ cdef class cclass:
         return cython.typeof(args[0]), args[1:]
 
     @classmethod
+    def test0_args_kwonly(*args, kwonly):
+        """
+        >>> cclass.test0_args_kwonly(1, 2, 3, kwonly='b')
+        ('Python object', (1, 2, 3), 'b')
+        """
+        return cython.typeof(args[0]), args[1:], kwonly
+
+    @classmethod
+    def test0_args_optional_kwonly(*args, kwonly=None):
+        """
+        >>> cclass.test0_args_optional_kwonly(1, 2, 3, kwonly='b')
+        ('Python object', (1, 2, 3), 'b')
+        >>> cclass.test0_args_optional_kwonly(1, 2, 3)
+        ('Python object', (1, 2, 3), None)
+        """
+        return cython.typeof(args[0]), args[1:], kwonly
+
+    @classmethod
     def test1(cls, arg):
         """
         >>> cclass.test1(1)
@@ -58,6 +76,16 @@ cdef class cclass:
         ('Python object', (1, 2, 3), {})
         """
         return cython.typeof(args[0]), args[1:], kwargs
+
+    @classmethod
+    def test0_args_kwonly_kwargs(*args, kwonly, **kwargs):
+        """
+        >>> cclass.test0_args_kwonly_kwargs(1,2,3, kwonly='b')
+        ('Python object', (1, 2, 3), 'b', {})
+        >>> cclass.test0_args_kwonly_kwargs(1,2,3, kwonly='b', x=5)
+        ('Python object', (1, 2, 3), 'b', {'x': 5})
+        """
+        return cython.typeof(args[0]), args[1:], kwonly, kwargs
 
     @classmethod
     def test1_args_kwargs(cls, *args, **kwargs):

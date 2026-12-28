@@ -149,6 +149,25 @@ def non_fused_opt(fused_t obj, value=5):
     """
     print value
 
+
+# Note - don't add a positional argument before args to ensure that
+# this test also tests that a non-vectorcallable signature works.
+def has_kwonly(*args, fused_t kwarg):
+    """
+    >>> has_kwonly(kwarg="hello")
+    ()
+    str object hello
+    >>> has_kwonly(1, 2, 3, kwarg="hello")
+    (1, 2, 3)
+    str object hello
+    >>> has_kwonly(kwarg=2)
+    ()
+    long 2
+    """
+    print args
+    print cython.typeof(kwarg), kwarg
+
+
 def run_cyfunction_check():
     """
     tp_base of the fused function was being set incorrectly meaning
@@ -390,6 +409,135 @@ cdef class CBaseClass(object):
     <fused_def.CBaseClass object> long 10
     >>> cls.cpdefmethod[cy.short](obj, 10)
     <fused_def.CBaseClass object> short 10
+
+    >>> obj.has_kwonly(kwarg=10)
+    <fused_def.CBaseClass object> ()
+    long 10
+    >>> obj.has_kwonly(1, kwarg=10)
+    <fused_def.CBaseClass object> (1,)
+    long 10
+    >>> obj.has_kwonly(kwarg="hello")
+    <fused_def.CBaseClass object> ()
+    str object hello
+    >>> obj.has_kwonly(1, kwarg="hello")
+    <fused_def.CBaseClass object> (1,)
+    str object hello
+    >>> obj.has_kwonly[int](kwarg=10)
+    <fused_def.CBaseClass object> ()
+    int 10
+    >>> obj.has_kwonly[int](1, kwarg=10)
+    <fused_def.CBaseClass object> (1,)
+    int 10
+    >>> cls.has_kwonly(obj, kwarg=10)
+    <fused_def.CBaseClass object> ()
+    long 10
+    >>> cls.has_kwonly(obj, 1, kwarg=10)
+    <fused_def.CBaseClass object> (1,)
+    long 10
+    >>> cls.has_kwonly(obj, kwarg="hello")
+    <fused_def.CBaseClass object> ()
+    str object hello
+    >>> cls.has_kwonly(obj, 1, kwarg="hello")
+    <fused_def.CBaseClass object> (1,)
+    str object hello
+    >>> cls.has_kwonly[int](obj, kwarg=10)
+    <fused_def.CBaseClass object> ()
+    int 10
+    >>> cls.has_kwonly[int](obj, 1, kwarg=10)
+    <fused_def.CBaseClass object> (1,)
+    int 10
+    >>> cls.has_kwonly[str](obj, kwarg="hello")
+    <fused_def.CBaseClass object> ()
+    str object hello
+    >>> cls.has_kwonly[str](obj, 1, kwarg="hello")
+    <fused_def.CBaseClass object> (1,)
+    str object hello
+
+    >>> obj.static_has_kwonly(kwarg=10)
+    ()
+    long 10
+    >>> obj.static_has_kwonly(1, kwarg=10)
+    (1,)
+    long 10
+    >>> obj.static_has_kwonly(kwarg="hello")
+    ()
+    str object hello
+    >>> obj.static_has_kwonly(1, kwarg="hello")
+    (1,)
+    str object hello
+    >>> obj.static_has_kwonly[int](kwarg=10)
+    ()
+    int 10
+    >>> obj.static_has_kwonly[int](1, kwarg=10)
+    (1,)
+    int 10
+    >>> cls.static_has_kwonly(kwarg=10)
+    ()
+    long 10
+    >>> cls.static_has_kwonly(1, kwarg=10)
+    (1,)
+    long 10
+    >>> cls.static_has_kwonly(kwarg="hello")
+    ()
+    str object hello
+    >>> cls.static_has_kwonly(1, kwarg="hello")
+    (1,)
+    str object hello
+    >>> cls.static_has_kwonly[int](kwarg=10)
+    ()
+    int 10
+    >>> cls.static_has_kwonly[int](1, kwarg=10)
+    (1,)
+    int 10
+    >>> cls.static_has_kwonly[str](kwarg="hello")
+    ()
+    str object hello
+    >>> cls.static_has_kwonly[str](1, kwarg="hello")
+    (1,)
+    str object hello
+
+    >>> obj.has_kwonly_no_self(kwarg=10)
+    (<fused_def.CBaseClass object>,)
+    long 10
+    >>> obj.has_kwonly_no_self(1, kwarg=10)
+    (<fused_def.CBaseClass object>, 1)
+    long 10
+    >>> obj.has_kwonly_no_self(kwarg="hello")
+    (<fused_def.CBaseClass object>,)
+    str object hello
+    >>> obj.has_kwonly_no_self(1, kwarg="hello")
+    (<fused_def.CBaseClass object>, 1)
+    str object hello
+    >>> obj.has_kwonly_no_self[int](kwarg=10)
+    (<fused_def.CBaseClass object>,)
+    int 10
+    >>> obj.has_kwonly_no_self[int](1, kwarg=10)
+    (<fused_def.CBaseClass object>, 1)
+    int 10
+    >>> cls.has_kwonly_no_self(obj, kwarg=10)
+    (<fused_def.CBaseClass object>,)
+    long 10
+    >>> cls.has_kwonly_no_self(obj, 1, kwarg=10)
+    (<fused_def.CBaseClass object>, 1)
+    long 10
+    >>> cls.has_kwonly_no_self(obj, kwarg="hello")
+    (<fused_def.CBaseClass object>,)
+    str object hello
+    >>> cls.has_kwonly_no_self(obj, 1, kwarg="hello")
+    (<fused_def.CBaseClass object>, 1)
+    str object hello
+    >>> cls.has_kwonly_no_self[int](obj, kwarg=10)
+    (<fused_def.CBaseClass object>,)
+    int 10
+    >>> cls.has_kwonly_no_self[int](obj, 1, kwarg=10)
+    (<fused_def.CBaseClass object>, 1)
+    int 10
+    >>> cls.has_kwonly_no_self[str](obj, kwarg="hello")
+    (<fused_def.CBaseClass object>,)
+    str object hello
+    >>> cls.has_kwonly_no_self[str](obj, 1, kwarg="hello")
+    (<fused_def.CBaseClass object>, 1)
+    str object hello
     """
 
     @staticmethod
@@ -402,6 +550,19 @@ cdef class CBaseClass(object):
 
     def normalmethod(self, cython.integral arg1, arg2, arg3):
         print self, cython.typeof(arg1), arg1, arg2, arg3
+
+    def has_kwonly(self, *args, fused_t kwarg):
+        print self, args
+        print cython.typeof(kwarg), kwarg
+
+    @staticmethod
+    def static_has_kwonly(*args, fused_t kwarg):
+        print args
+        print cython.typeof(kwarg), kwarg
+
+    def has_kwonly_no_self(*args, fused_t kwarg):
+        print args
+        print cython.typeof(kwarg), kwarg
 
     cpdef cpdefmethod(self, cython.integral arg1):
         print self, cython.typeof(arg1), arg1
