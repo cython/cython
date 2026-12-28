@@ -1,5 +1,11 @@
 # mode: run
 # tag: forin, builtins, reversed, enumerate
+# cython: test_assert_c_code_has = >= \(\(unsigned int\)__pyx_t_\d+\) \+ 1;
+# cython: test_assert_c_code_has = >= \(\(unsigned int\)__pyx_t_\d+\) \+ 3;
+# cython: test_assert_c_code_has = > \(\(unsigned int\)__pyx_t_\d+\) \+ 3;
+# cython: test_assert_c_code_has = >= \(\(size_t\)__pyx_t_\d+\) \+ 1;
+# cython: test_assert_c_code_has = < \(\(unsigned int\)__pyx_t_\d+\);
+# cython: test_fail_if_c_code_has = \(\(unsigned char\)__pyx_t_\d+\) \+ 3;
 
 cimport cython
 
@@ -789,3 +795,47 @@ def range_unsigned_by_neg_3(int a, int b):
     """
     cdef unsigned int i
     return [i for i in range(b, a, -3)]
+
+@cython.test_assert_path_exists('//ForFromStatNode')
+def reversed_size_t(int a, int b):
+    """
+    >>> reversed_size_t(0, 5)
+    [4, 3, 2, 1, 0]
+    >>> reversed_size_t(1, 1)
+    []
+    """
+    cdef size_t i
+    return [i for i in reversed(range(a, b))]
+
+@cython.test_assert_path_exists('//ForFromStatNode')
+def range_unsigned_forward(int a, int b):
+    """
+    >>> range_unsigned_forward(0, 5)
+    [0, 1, 2, 3, 4]
+    >>> range_unsigned_forward(3, 3)
+    []
+    """
+    cdef unsigned int i
+    return [i for i in range(a, b)]
+
+@cython.test_assert_path_exists('//ForFromStatNode')
+def range_uchar_by_neg_3(int a, int b):
+    """
+    >>> range_uchar_by_neg_3(-1, 6)
+    [6, 3, 0]
+    >>> range_uchar_by_neg_3(0, 7)
+    [7, 4, 1]
+    """
+    cdef unsigned char i
+    return [i for i in range(b, a, -3)]
+
+@cython.test_assert_path_exists('//ForFromStatNode')
+def range_unsigned_wider_bound(Py_ssize_t a, Py_ssize_t b):
+    """
+    >>> range_unsigned_wider_bound(0, 5)
+    [0, 1, 2, 3, 4]
+    >>> range_unsigned_wider_bound(0, -1)
+    []
+    """
+    cdef unsigned int i
+    return [i for i in range(a, b)]
