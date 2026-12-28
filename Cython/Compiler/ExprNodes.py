@@ -9290,10 +9290,19 @@ class TupleNode(SequenceNode):
         # ctuple type
         if not self.args:
             return None
-        item_types = [arg.analyse_as_type(env) for arg in self.args]
-        if any(t is None for t in item_types):
-            return None
+        item_types = []
+        for arg in self.args:
+            t = arg.analyse_as_type(env)
+            if t is None:
+                return None
+            if t.is_error:
+                return error_type
+            if t.is_pyobject:
+                error(arg.pos, "Tuple types can't (yet) contain Python objects.")
+                return error_type
+            item_types.append(t)
         entry = env.declare_tuple_type(self.pos, item_types)
+        entry.used = True
         return entry.type
 
     def coerce_to(self, dst_type, env):
