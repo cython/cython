@@ -1010,6 +1010,9 @@ class CArgDeclNode(Node):
         # The parser may misinterpret names as types. We fix that here.
         if isinstance(self.declarator, CNameDeclaratorNode) and self.declarator.name == '':
             if nonempty:
+                if not isinstance(self.base_type, CSimpleBaseTypeNode):
+                    self.declarator.type = error_type
+                    return self.declarator, error_type
                 if self.base_type.is_basic_c_type:
                     # char, short, long called "int"
                     type = self.base_type.analyse(env, could_be_name=True)
