@@ -83,3 +83,6 @@ threadsafe_generated
 # code. That needs tp_dealloc to run when the C-level refcount drops to zero.
 memoryview.memoryview$
 memslice
+
+# Type inference on Cython functions can encounter a non-string __module__.
+^build[.]cythonize_cymeit_nested$
