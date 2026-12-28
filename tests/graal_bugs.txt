@@ -76,6 +76,7 @@ generator_frame_cycle
 
 # refcounting
 capiimpl
+refcount_in_meth
 
 # slightly different exception message
 [.]encoding$
