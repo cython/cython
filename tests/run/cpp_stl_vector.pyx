@@ -1,5 +1,5 @@
 # mode: run
-# tag: cpp, werror, no-cpp-locals
+# tag: cpp, werror, no-cpp-locals, gh3679
 
 from cython.operator cimport dereference as d
 from cython.operator cimport preincrement as incr
@@ -307,3 +307,33 @@ def test_ctuple_items():
     cdef vector[int_ctuple2] v = [(1, 2), (3, 4)]
     v.push_back((5, 6))  # takes const argument
     return v
+
+# Tests Github issue #3679
+# https://github.com/cython/cython/issues/3679
+
+def test_nested_ctuple_items():
+    """
+    >>> test_nested_ctuple_items()
+    [([(1.0, 2.0, 3.0)], (10, 20, 30, 40))]
+    """
+    cdef vector[
+        (vector[(double, double, double)],
+         (unsigned char, unsigned char, unsigned char, unsigned char))
+    ] polygons
+    polygons.push_back(([(1.0, 2.0, 3.0)], (10, 20, 30, 40)))
+    return polygons
+
+
+def test_ctuple_multiword_and_nested_vector():
+    """
+    >>> test_ctuple_multiword_and_nested_vector()
+    ([(1, 2.5)], [(1, 2), (3, 4)], [[(5, 6)]], [(7,)], 42)
+    """
+    cdef vector[(int, double)] v0 = [(1, 2.5)]
+    cdef vector[(unsigned char, int)] v1 = [(1, 2), (3, 4)]
+    cdef vector[vector[(unsigned char, int)]] v2 = [[(5, 6)]]
+    cdef vector[(unsigned char,)] v3 = [(7,)]
+    cdef int val = 42
+    cdef vector[(const int*, int)] v4
+    v4.push_back((&val, 1))
+    return v0, v1, v2, v3, v4[0][0][0]
