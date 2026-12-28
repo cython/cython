@@ -4937,6 +4937,8 @@ class CppClassType(CType):
         return func_type.return_type
 
     def get_constructor(self, pos):
+        if not self.attributes_known():
+            return None
         constructor = self.scope.lookup('<init>')
         if constructor is not None:
             return constructor
