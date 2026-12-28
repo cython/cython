@@ -74,3 +74,22 @@ def test_import_fallback():
     (1.0, 2.0)
     """
     return fabs(1.0), no_such_function(1.0)
+
+
+class PyClass:
+    """
+    >>> obj = PyClass(1)
+    >>> obj.add(2)
+    3
+    >>> obj.Nested().double(2)
+    4
+    """
+    def __init__(self, value: int):
+        self.value = value
+
+    def add(self, x):
+        return self.value + x
+
+    class Nested:
+        def double(self, x):
+            return x * 2
