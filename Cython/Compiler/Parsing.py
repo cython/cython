@@ -2711,6 +2711,39 @@ def p_suite_with_docstring(s: PyrexScanner, ctx, with_doc_only: cython.bint = Fa
 
 
 @cython.cfunc
+def _p_template_or_expr_arg(s: PyrexScanner, end_sy_set, templates):
+    if looking_at_expr(s):
+        trailing_tokens = False
+        with tentatively_scan(s) as expr_errors:
+            arg = p_test(s)
+            if not expr_errors and s.sy != ',' and s.sy not in end_sy_set:
+                trailing_tokens = True
+                # Trigger rewind so we can retry parsing as a C type (e.g. a ctuple).
+                s.error("")
+        if not expr_errors:
+            return arg, False
+        with tentatively_scan(s) as type_errors:
+            base_type = p_c_base_type(s, templates=templates)
+            declarator = p_c_declarator(s, empty=True)
+            if not type_errors and s.sy != ',' and s.sy not in end_sy_set:
+                s.error(f"Unmatched {' or '.join(end_sy_set)}")
+        if not type_errors:
+            arg = Nodes.CComplexBaseTypeNode(
+                base_type.pos, base_type=base_type, declarator=declarator)
+            return arg, True
+        if trailing_tokens:
+            return p_test(s), False
+        e = expr_errors[0]
+        s.error(e.message_only, pos=e.position)
+    else:
+        base_type = p_c_base_type(s, templates=templates)
+        declarator = p_c_declarator(s, empty=True)
+        arg = Nodes.CComplexBaseTypeNode(
+            base_type.pos, base_type=base_type, declarator=declarator)
+        return arg, True
+
+
+@cython.cfunc
 def p_positional_and_keyword_args(s: PyrexScanner, end_sy_set, templates = None) -> tuple[list, list]:
     """
     Parses positional and keyword arguments. end_sy_set
@@ -2727,32 +2760,17 @@ def p_positional_and_keyword_args(s: PyrexScanner, end_sy_set, templates = None)
         if s.sy == '*' or s.sy == '**':
             s.error('Argument expansion not allowed here.', fatal=False)
 
-        parsed_type = False
         if s.sy == 'IDENT' and s.peek()[0] == '=':
             ident = s.systring
             s.next()  # s.sy is '='
             s.next()
-            if looking_at_expr(s):
-                arg = p_test(s)
-            else:
-                base_type = p_c_base_type(s, templates = templates)
-                declarator = p_c_declarator(s, empty=True)
-                arg = Nodes.CComplexBaseTypeNode(base_type.pos,
-                    base_type = base_type, declarator = declarator)
-                parsed_type = True
+            arg, parsed_type = _p_template_or_expr_arg(s, end_sy_set, templates)
             keyword_node = ExprNodes.IdentifierStringNode(arg.pos, value=ident)
             keyword_args.append((keyword_node, arg))
             was_keyword = True
 
         else:
-            if looking_at_expr(s):
-                arg = p_test(s)
-            else:
-                base_type = p_c_base_type(s, templates = templates)
-                declarator = p_c_declarator(s, empty=True)
-                arg = Nodes.CComplexBaseTypeNode(base_type.pos,
-                    base_type = base_type, declarator = declarator)
-                parsed_type = True
+            arg, parsed_type = _p_template_or_expr_arg(s, end_sy_set, templates)
             positional_args.append(arg)
             pos_idx += 1
             if len(keyword_args) > 0:
