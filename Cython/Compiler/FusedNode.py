@@ -50,6 +50,11 @@ class FusedCFuncDefNode(StatListNode):
     def __init__(self, node, env):
         super().__init__(node.pos)
 
+        if node.had_type_params:
+            # Protect this in case we want to do something meaningful with type parameters and
+            # fused types in future.
+            error(node.pos, "Type parameters cannot be used on fused functions.")
+
         self.nodes = []
         self.node = node
 

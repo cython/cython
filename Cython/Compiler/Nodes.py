@@ -2748,6 +2748,7 @@ class CFuncDefNode(FuncDefNode):
     is_const_method = False
     py_func_stat = None
     _code_object = None
+    had_type_params = False
 
     def unqualified_name(self):
         return self.entry.name
@@ -3229,6 +3230,7 @@ class DefNode(FuncDefNode):
     defaults_struct = None  # Dynamic kwrds structure name
     doc = None
     type_params = None
+    had_type_params = False  # Kept because we drop type_params. Remove this if/when we handle them properly.
 
     fused_py_func = False
     specialized_cpdefs = None
@@ -3255,6 +3257,8 @@ class DefNode(FuncDefNode):
         self.num_kwonly_args = k
         self.num_required_kw_args = rk
         self.num_required_args = r
+        if self.type_params:
+            self.had_type_params = True
 
     def as_cfunction(self, cfunc=None, scope=None, overridable=True, returns=None, except_val=None, has_explicit_exc_clause=False,
                      modifiers=None, nogil=False, with_gil=False):
