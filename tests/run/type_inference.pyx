@@ -881,10 +881,121 @@ def safe_only():
     cdef int c_int = 1
     assert typeof(abs(c_int)) == "int", typeof(abs(c_int))
 
+    # potentially overflowing arithmetic on the result of a selection
+    for k in range(10):
+        res = 2 * (k if c_int else 0)
+    assert typeof(k) == "int object", typeof(k)
+    for l in range(10):
+        res = 2 * (l or 1)
+    assert typeof(l) == "int object", typeof(l)
+    for m in range(10):
+        res = 2 * (c_int and m)
+    assert typeof(m) == "int object", typeof(m)
+    for n in range(10):
+        res = 2 * max(n, 1, 2)
+    assert typeof(n) == "int object", typeof(n)
+    for o in range(10):
+        res = 2 * min(1, o)
+    assert typeof(o) == "int object", typeof(o)
+    for p in range(10):
+        res = 2 * (q := p)
+    assert typeof(p) == "int object", typeof(p)
+    assert typeof(q) == "int object", typeof(q)
+
+    # only used in a condition or without arithmetic
+    for r in range(10):
+        res = 2 * (3 if r else 4)
+    assert typeof(r) == "long", typeof(r)
+    for t1 in range(10):
+        res = 2 * (t1 in (1, 2, 3))
+    assert typeof(t1) == "long", typeof(t1)
+    for u in range(10):
+        res = max(u, 1), min(u, 1), u or 1, u if u else 1
+    assert typeof(u) == "long", typeof(u)
+
     # float can be inferred
     cdef float fl = 5.0
     from_fl = fl
     assert typeof(from_fl) == "float", typeof(from_fl)
+
+
+@infer_types(None)
+def safe_comprehensions():
+    """
+    >>> safe_comprehensions()
+    """
+    data = [1, 2, 3]
+
+    # no arithmetic on the loop variable
+    assert [typeof(a) for a in range(1)] == ["long"]
+    assert [typeof(b) for b in range(len(data)) if b < 1] == ["Py_ssize_t"]
+    assert [[typeof(d) for d in range(e)] for e in range(3)] == [[], ["long"], ["long", "long"]]
+    assert {f: data[f] for f in range(3)} == {0: 1, 1: 2, 2: 3}
+
+    # potentially overflowing arithmetic
+    assert [typeof(g) for g in range(1) if g + 1] == ["int object"]
+    assert [typeof(h) for h in range(len(data)) if h * 2 == 0] == ["int object"]
+    assert {typeof(j) for j in range(1) if 1 << j} == {"int object"}
+    assert {k: typeof(k) for k in range(1) if -k == 0} == {0: "int object"}
+    assert [{typeof(l) for m in range(1) if l - m} for l in range(1, 2)] == [{"int object"}]
+
+    # The comprehension has its own variable, even if the name is the same.
+    for i in range(3): pass
+    assert {i + 1 for i in range(3)} == {1, 2, 3}
+    assert typeof(i) == "long", typeof(i)
+
+
+@infer_types(None)
+def safe_overflowing_comprehensions():
+    """
+    >>> expected = [2**i for i in range(70)]
+    >>> as_list, as_set, as_dict, nested, condition, scaled, powers = safe_overflowing_comprehensions()
+    >>> as_list == expected  or  as_list
+    True
+    >>> as_set == set(expected)  or  as_set
+    True
+    >>> as_dict == dict(zip(expected, expected))  or  as_dict
+    True
+    >>> nested == [[2**(i + j) for j in range(2)] for i in range(62, 65)]  or  nested
+    True
+    >>> condition == list(range(10, 70))  or  condition
+    True
+    >>> scaled
+    [9223200000000000000, 9223286400000000000, 9223372800000000000]
+    >>> powers
+    [1, 10, 100, 1000]
+    """
+    return (
+        [1 << i for i in range(70)],
+        {1 << i for i in range(70)},
+        {1 << i: 1 << i for i in range(70)},
+        [[1 << (i + j) for j in range(2)] for i in range(62, 65)],
+        [i for i in range(70) if (1 << i) > 1000],
+        [day * 86400 * 10**9 for day in range(106750, 106753)],
+        [10**i for i in range(4)],
+    )
+
+
+@infer_types(None)
+def safe_overflowing_selection(c):
+    """
+    >>> for result in safe_overflowing_selection(True):
+    ...     assert result == [2**i for i in range(1, 70)], result
+    """
+    cond, or_, and_, max_, min_, assigned = [], [], [], [], [], []
+    for i in range(1, 70):
+        cond.append(1 << (i if c else 0))
+    for i in range(1, 70):
+        or_.append(1 << (i or 1))
+    for i in range(1, 70):
+        and_.append(1 << (c and i))
+    for i in range(1, 70):
+        max_.append(1 << max(i, 1, 0))
+    for i in range(1, 70):
+        min_.append(1 << min(i, 100))
+    for i in range(1, 70):
+        assigned.append(1 << (j := i))
+    return cond, or_, and_, max_, min_, assigned
 
 
 @infer_types(None)

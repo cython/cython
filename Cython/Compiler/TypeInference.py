@@ -7,6 +7,7 @@ from . import Builtin
 from . import PyrexTypes
 from .. import Utils
 from .PyrexTypes import py_object_type, unspecified_type
+from .UtilNodes import EvalWithTempExprNode
 from .Visitor import CythonTransform, EnvTransform
 from ..Utils import OrderedSet
 
@@ -295,6 +296,15 @@ class MarkOverflowingArithmetic(CythonTransform):
         self.env = self.env_stack.pop()
         return node
 
+    def visit_ScopedExprNode(self, node):
+        if not node.expr_scope:
+            return self.visit_safe_node(node)
+        self.env_stack.append(self.env)
+        self.env = node.expr_scope
+        self.visit_safe_node(node)
+        self.env = self.env_stack.pop()
+        return node
+
     def visit_NameNode(self, node):
         if self.might_overflow:
             entry = node.entry or self.env.lookup(node.name)
@@ -318,6 +328,28 @@ class MarkOverflowingArithmetic(CythonTransform):
     visit_UnopNode = visit_neutral_node
 
     visit_UnaryMinusNode = visit_dangerous_node
+
+    # The result is one of the operands.
+    visit_BoolBinopNode = visit_neutral_node
+
+    visit_AssignmentExpressionNode = visit_neutral_node
+
+    def visit_CondExprNode(self, node):
+        self.visitchildren(node, attrs=('true_val', 'false_val'))
+        self.might_overflow, saved = False, self.might_overflow
+        self.visitchildren(node, attrs=('condition',))
+        self.might_overflow = saved
+        return node
+
+    def visit_EvalWithTempExprNode(self, node):
+        result = node.subexpression
+        while isinstance(result, EvalWithTempExprNode):
+            result = result.subexpression
+        if isinstance(result, ExprNodes.CondExprNode):
+            # Optimised min() and max(), the result is one of the temps.
+            return self.visit_neutral_node(node)
+        else:
+            return self.visit_safe_node(node)
 
     visit_InPlaceAssignmentNode = visit_dangerous_node
 
