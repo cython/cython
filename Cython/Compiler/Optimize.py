@@ -2104,7 +2104,7 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
         if len(args) <= 1:
             if len(args) == 1 and args[0].is_sequence_constructor:
                 args = args[0].args
-            if len(args) <= 1:
+            if len(args) <= 1 or any(arg.is_starred for arg in args):
                 # leave this to Python
                 return node
 
