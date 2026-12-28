@@ -6534,6 +6534,8 @@ class SimpleCallNode(CallNode):
         elif func_type.is_pyobject:
             self.arg_tuple = TupleNode(self.pos, args = self.args)
             self.arg_tuple = self.arg_tuple.analyse_types(env).coerce_to_pyobject(env)
+            # Users don't see this tuple, so say where it comes from.
+            self.arg_tuple.gil_message = "Constructing Python tuple for call arguments"
             self.args = None
             self.is_temp = 1
             return self.coerce_to_result_type(env, function, func_type)
