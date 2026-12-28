@@ -817,6 +817,7 @@ def _resolve_AttributeNode(env, node):
 #
 
 def load_memview_cy_utility(util_code_name, context=None, **kwargs):
+    kwargs.setdefault('prefix', f"{Naming.pyrex_prefix}memoryview_")
     return CythonUtilityCode.load(util_code_name, "MemoryView.pyx",
                                   context=context, **kwargs)
 

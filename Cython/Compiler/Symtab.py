@@ -444,15 +444,16 @@ class Scope:
     def __deepcopy__(self, memo):
         return self
 
-    def merge_in(self, other, merge_unused=True, allowlist=None):
+    def merge_in(self, other, merge_unused=True, allowlist=None, merge_entries=True):
         # Use with care...
-        entries = []
-        for name, entry in other.entries.items():
-            if not allowlist or name in allowlist:
-                if entry.used or merge_unused:
-                    entries.append((name, entry))
+        if merge_entries:
+            entries = []
+            for name, entry in other.entries.items():
+                if not allowlist or name in allowlist:
+                    if entry.used or merge_unused:
+                        entries.append((name, entry))
 
-        self.entries.update(entries)
+            self.entries.update(entries)
 
         for attr in ('const_entries',
                      'type_entries',
@@ -463,10 +464,19 @@ class Scope:
                      'cfunc_entries',
                      'c_class_entries'):
             self_entries = getattr(self, attr)
-            names = {e.name for e in self_entries}
+            existing_entries = set(self_entries)
+            existing_cnames = {
+                (e.cname, e.visibility == 'extern')
+                for e in self_entries if e.cname
+            }
             for entry in getattr(other, attr):
-                if (entry.used or merge_unused) and entry.name not in names:
-                    self_entries.append(entry)
+                if (entry.used or merge_unused) and entry not in existing_entries:
+                    key = (entry.cname, entry.visibility == 'extern') if entry.cname else None
+                    if key is None or key not in existing_cnames:
+                        self_entries.append(entry)
+                        existing_entries.add(entry)
+                        if key is not None:
+                            existing_cnames.add(key)
 
     def __str__(self):
         return "<%s %s>" % (self.__class__.__name__, self.qualified_name)
