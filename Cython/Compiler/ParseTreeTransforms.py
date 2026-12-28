@@ -3,7 +3,7 @@ cython.declare(PyrexTypes=object, Naming=object, ExprNodes=object, Nodes=object,
                Options=object, UtilNodes=object, LetNode=object,
                LetRefNode=object, TreeFragment=object, EncodedString=object,
                error=object, warning=object, copy=object, hashlib=object,
-               itemgetter=object)
+               itemgetter=object, OrderedSet=object)
 
 import copy
 import hashlib
@@ -24,6 +24,7 @@ from .UtilNodes import LetNode, LetRefNode
 from .TreeFragment import TreeFragment
 from .StringEncoding import EncodedString
 from .Errors import error, warning, CompileError, InternalError
+from ..Utils import OrderedSet
 
 
 class SkipDeclarations:
@@ -2970,7 +2971,8 @@ class AnalyseExpressionsTransform(CythonTransform):
     def visit_ModuleNode(self, node):
         node.scope.infer_types()
         node.body = node.body.analyse_expressions(node.scope)
-        self.positions = [{node.pos}]
+        # Ordering matters: _build_positions() sorts by line and column, but not by source.
+        self.positions = [OrderedSet([node.pos])]
         self.visitchildren(node)
         self._build_positions(node)
         return node
@@ -2984,7 +2986,7 @@ class AnalyseExpressionsTransform(CythonTransform):
             # Share positions between function and Python wrapper.
             local_positions = self.positions[-1]
         else:
-            local_positions = {node.pos}
+            local_positions = OrderedSet([node.pos])
         self.positions.append(local_positions)
 
         self.visitchildren(node)

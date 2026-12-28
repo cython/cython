@@ -29,7 +29,7 @@ cdef class PostParse(ScopeTrackingTransform):
 #class AnalyseDeclarationsTransform(EnvTransform):
 
 cdef class AnalyseExpressionsTransform(CythonTransform):
-    cdef list[set] positions
+    cdef list positions
 
 cdef class ExpandInplaceOperators(EnvTransform):
     pass
