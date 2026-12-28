@@ -8551,11 +8551,21 @@ class AttributeNode(ExprNode):
                         select_code, rhs, rhs.result(), self.type, code,
                         rhs_is_borrowed_temp=rhs.is_memview_slice and rhs.use_borrowed_ref)
             else:
-                code.putln(
-                    "%s = %s;" % (
-                        select_code,
-                        rhs.move_result_rhs_as(self.ctype())))
-                        #rhs.result()))
+                if overloaded_assignment:
+                    result = rhs.move_result_rhs()
+                    if exception_check == '+':
+                        translate_cpp_exception(
+                            code, self.pos,
+                            '%s = %s;' % (select_code, result),
+                            select_code if self.type.is_pyobject else None,
+                            exception_value, self.in_nogil_context)
+                    else:
+                        code.putln('%s = %s;' % (select_code, result))
+                else:
+                    code.putln(
+                        "%s = %s;" % (
+                            select_code,
+                            rhs.move_result_rhs_as(self.ctype())))
             rhs.generate_post_assignment_code(code)
             rhs.free_temps(code)
         self.obj.generate_disposal_code(code)
