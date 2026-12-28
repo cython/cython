@@ -4870,14 +4870,14 @@ class ConstantFolding(Visitor.VisitorTransform, SkipDeclarations):
                 elif format_type in 'ars':
                     format_spec = format_spec[:-1]
                     conversion_char = format_type
-                    if format_spec.startswith('0'):
-                        format_spec = '>' + format_spec[1:]  # right-alignment '%05s' spells '{:>5}'
+                    if format_spec[:1].isdigit():
+                        format_spec = '>' + format_spec.lstrip('0')  # right-alignment '%5s' / '%05s' spells '{:>5}'
                 elif format_type == 'd':
                     # '%d' formatting supports float, but '{obj:d}' does not => convert to int first.
                     conversion_char = 'd'
 
                 if format_spec.startswith('-'):
-                    format_spec = '<' + format_spec[1:]  # left-alignment '%-5s' spells '{:<5}'
+                    format_spec = '<' + format_spec.lstrip('-0')  # left-alignment '%-5s' / '%-05s' spells '{:<5}'
 
                 substrings.append(ExprNodes.FormattedValueNode(
                     arg.pos, value=arg,
