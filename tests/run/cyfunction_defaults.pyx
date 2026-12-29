@@ -245,6 +245,42 @@ def assign_kwdefaults_and_check_warnings(func, value):
         assert issubclass(w[0].category, RuntimeWarning), w[0].category
         assert "changes to cyfunction.__kwdefaults__" in str(w[0].message), str(w[0].message)
 
+def test_assign_defaults_warning_error():
+    """
+    >>> import warnings
+    >>> f = test_assign_defaults()
+    >>> old = f.__defaults__
+    >>> warnings.simplefilter("error")
+    >>> try:
+    ...     f.__defaults__ = ()
+    ... except RuntimeWarning:
+    ...     pass
+    ... else:
+    ...     raise AssertionError("RuntimeWarning not raised")
+    >>> f.__defaults__ == old
+    True
+    >>> warnings.resetwarnings()
+    """
+
+
+def test_assign_kwdefaults_warning_error():
+    """
+    >>> import warnings
+    >>> f = cy_kwonly_default_args
+    >>> old = f.__kwdefaults__
+    >>> warnings.simplefilter("error")
+    >>> try:
+    ...     f.__kwdefaults__ = {}
+    ... except RuntimeWarning:
+    ...     pass
+    ... else:
+    ...     raise AssertionError("RuntimeWarning not raised")
+    >>> f.__kwdefaults__ == old
+    True
+    >>> warnings.resetwarnings()
+    """
+
+
 def test_kwdefaults(value):
     """
     >>> cy_kwonly_default_args.__defaults__
