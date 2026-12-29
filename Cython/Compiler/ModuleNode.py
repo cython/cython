@@ -2140,7 +2140,11 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
             # because if the __dealloc__ releases the GIL, a weakref can be
             # dereferenced accessing the object in an inconsistent state or
             # resurrecting it.
-            code.putln("if (p->__weakref__) PyObject_ClearWeakRefs(o);")
+            code.putln("#if !CYTHON_COMPILING_IN_CPYTHON_FREETHREADING")
+            # Allegedly not thread-safe, checked in PyObject_ClearWeakRefs
+            code.putln("if (p->__weakref__)")
+            code.putln("#endif")
+            code.putln("    PyObject_ClearWeakRefs(o);")
 
         # call the user's __dealloc__
         self.generate_usr_dealloc_call(scope, code)

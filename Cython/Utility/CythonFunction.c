@@ -1106,7 +1106,10 @@ __Pyx_CyFunction_clear(PyObject *m)
 static void __Pyx__CyFunction_dealloc(PyObject *m)
 {
     __pyx_CyFunctionObject *cyfunc = __Pyx_as_CyFunctionObject_safe(m);
+#if !CYTHON_COMPILING_IN_CPYTHON_FREETHREADING
+    // Allegedly not thread-safe, checked in PyObject_ClearWeakRefs
     if (__Pyx_CyFunction_weakreflist(cyfunc) != NULL)
+#endif
         PyObject_ClearWeakRefs(m);
     __Pyx__CyFunction_clear(cyfunc);
     __Pyx_PyHeapTypeObject_GC_Del(m);
