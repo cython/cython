@@ -45,3 +45,22 @@ class C(A):
     """
     def __len__(self):
         "C.__len__ docstring"
+
+cdef class Undocumented:
+    def __len__(self):
+        return 0
+
+def descriptor_refcounts_match():
+    """
+    Updating the docstring of a special method must not leak a reference
+    to its slot wrapper.
+
+    >>> descriptor_refcounts_match()
+    True
+    """
+    import sys
+    if not hasattr(sys, "getrefcount"):
+        return True
+    documented = A.__dict__["__len__"]
+    undocumented = Undocumented.__dict__["__len__"]
+    return sys.getrefcount(documented) == sys.getrefcount(undocumented)
