@@ -702,3 +702,13 @@ def iterate_optional_dict_typed(values: dict[int, float] | None = None):
     # See https://github.com/cython/cython/issues/7931
     for key, value in (values or {}).items():
         print(key, value)
+
+
+def items_starred_targets(d, dict typed):
+    """
+    >>> items_starred_targets({1: 2}, {3: 4})
+    [(1, [2])]
+    [([3], 4)]
+    """
+    print([(key, rest) for key, *rest in d.items()])
+    print([(rest, value) for *rest, value in typed.items()])

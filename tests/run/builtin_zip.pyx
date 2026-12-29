@@ -114,14 +114,36 @@ def test_c_type_strict():
     for l in zip(l1, l2, strict=True):
         print(cython.typeof(l))
 
-def test_str_type():
+def test_list_str_type():
     """
-    >>> test_str_type()
+    >>> test_list_str_type()
     tuple[str object,str object] object
     """
     l1: list[str] = ['a']
     l2: list[str] = ['b']
     for l in zip(l1, l2):
+        print(cython.typeof(l))
+
+def test_str_type():
+    """
+    >>> test_str_type()
+    tuple object
+    tuple object
+    """
+    s1: str = 'ab'
+    s2: str = 'cd'
+    for l in zip(s1, s2):
+        print(cython.typeof(l))
+
+def test_bytes_type():
+    """
+    >>> test_bytes_type()
+    tuple object
+    tuple object
+    """
+    s1: bytes = b'ab'
+    s2: bytes = b'cd'
+    for l in zip(s1, s2):
         print(cython.typeof(l))
 
 def test_str_int_type():

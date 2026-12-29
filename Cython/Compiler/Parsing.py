@@ -2312,7 +2312,7 @@ def p_with_items(s: PyrexScanner, is_async: cython.bint = False):
     version and if that fails try the regular version
     """
     brackets_succeeded = False
-    items = ()  # unused, but static analysis fails to track that below
+    items: list[tuple] = []  # unused, but static analysis fails to track that below
     if s.sy == '(':
         with tentatively_scan(s) as errors:
             s.next()

@@ -960,13 +960,13 @@ static PyObject *__Pyx_AllocateExtensionType(PyTypeObject *t, int is_final) {
 ////////////////// ClearFreelist.proto ///////////////////////
 
 #if CYTHON_USE_FREELISTS
-static void __Pyx_ClearFreelist(PyObject **freelist, int *count); /* proto */
+CYTHON_UNUSED static void __Pyx_ClearFreelist(PyObject **freelist, int *count); /* proto */
 #endif
 
 ////////////////// ClearFreelist ////////////////////////////
 
 #if CYTHON_USE_FREELISTS
-static void __Pyx_ClearFreelist(PyObject **freelist, int *count) {
+CYTHON_UNUSED static void __Pyx_ClearFreelist(PyObject **freelist, int *count) {
     while (*count > 0) {
         PyObject* o = freelist[--*count];
         PyTypeObject *tp = Py_TYPE(o);
@@ -989,7 +989,7 @@ static void __Pyx_ClearFreelist(PyObject **freelist, int *count) {
 ////////////////// VisitFreelist.proto ///////////////////////
 
 #if CYTHON_USE_FREELISTS && CYTHON_USE_TYPE_SPECS
-static int __Pyx_VisitFreelist(PyObject **freelist, int count, visitproc visit, void *arg); /* proto */
+CYTHON_UNUSED static int __Pyx_VisitFreelist(PyObject **freelist, int count, visitproc visit, void *arg); /* proto */
 #elif CYTHON_USE_FREELISTS
 #define __Pyx_VisitFreelist(freelist, count, visit, arg) (0)
 #endif
@@ -997,7 +997,7 @@ static int __Pyx_VisitFreelist(PyObject **freelist, int count, visitproc visit, 
 ////////////////// VisitFreelist ////////////////////////////
 
 #if CYTHON_USE_FREELISTS && CYTHON_USE_TYPE_SPECS
-static int __Pyx_VisitFreelist(PyObject **freelist, int count, visitproc visit, void *arg) {
+CYTHON_UNUSED static int __Pyx_VisitFreelist(PyObject **freelist, int count, visitproc visit, void *arg) {
     while (count > 0) {
         PyObject* o = freelist[--count];
         PyTypeObject *tp = Py_TYPE(o);

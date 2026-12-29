@@ -787,6 +787,22 @@ Cython code.  Here is the list of currently supported directives:
     the default in Cython 0.x and was now replaced by Python semantics, i.e. the
     default in Cython 3.x and later is ``False``.
 
+``auto_pickle`` (True / False), *default=None*
+    Controls whether Cython automatically generates a ``__reduce__()``
+    method for extension types to support pickling.
+
+    - **True**: Requires automatic pickling support. Cython generates a
+      ``__reduce__()`` method when all members are convertible to Python
+      and the class does not define a ``__cinit__()`` method. If these
+      requirements are not met, a compile-time error is raised.
+
+    - **False**: Disables automatic generation of the ``__reduce__()``
+      method.
+
+    By default, automatic pickling is enabled when the requirements are
+    met, without requiring an explicit directive.
+    See :ref:`auto_pickle` for details.
+
 ``profile`` (True / False), *default=False*
     Write hooks for Python profilers into the compiled C code.
     Whether the generated module actually uses profiling depends on

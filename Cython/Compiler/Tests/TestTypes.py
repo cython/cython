@@ -60,7 +60,10 @@ class TestBuiltinTypes(TimedTest):
         'is_builtin_sequence': ['list', 'tuple', 'bytes', 'str', 'bytearray'],
         'is_bytes_or_str_or_bytearray': ['bytes', 'str', 'bytearray'],
         'has_uniform_element_type': ['list', 'set', 'frozenset'],
-        'supports_container_type': ['list', 'dict', 'frozendict', 'set', 'frozenset', 'dict_keys', 'dict_values', 'dict_items', 'zip'],
+        'supports_container_type': [
+            'list', 'dict', 'frozendict', 'set', 'frozenset', 'dict_keys', 'dict_values', 'dict_items',
+            'zip', 'reversed'
+        ],
         'is_exception_type': PT.KNOWN_EXCEPTION_NAMES,
     }
 
@@ -137,3 +140,24 @@ class TestTypeIdentifiers(TimedTest):
                 func_name, declaration, escaped_value, expected))
             # test that the length has been successfully capped
             self.assertLessEqual(len(escaped_value), 64)
+
+
+class TestTypeOrder(TimedTest):
+    # Sorting types orders the specialisations of fused functions, which decides the specialisation
+    # that a Python argument maps to.  The order must not depend on the memory addresses of the types.
+
+    def test_unordered_types_keep_their_order(self):
+        class TypeA(PT.BaseType):
+            pass
+
+        class TypeB(PT.BaseType):
+            pass
+
+        a, b = TypeA(), TypeB()
+        self.assertEqual(sorted([a, b]), [a, b])
+        self.assertEqual(sorted([b, a]), [b, a])
+
+    def test_typedef_and_numeric_type(self):
+        my_int = PT.CTypedefType("my_int", PT.c_int_type, "my_int")
+        self.assertEqual(sorted([my_int, PT.c_long_type]), [PT.c_long_type, my_int])
+        self.assertEqual(sorted([PT.c_long_type, my_int]), [PT.c_long_type, my_int])

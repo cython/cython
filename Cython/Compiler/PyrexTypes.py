@@ -124,10 +124,10 @@ class BaseType:
         For sorting. The sorting order should correspond to the preference of
         conversion from Python types.
 
-        Override to provide something sensible. This is only implemented so that
-        python 3 doesn't trip
+        Override to provide something sensible.  Types without an order compare
+        equal, so that sorting keeps them in their original order.
         """
-        return id(type(self)) < id(type(other))
+        return False
 
     def py_type_name(self):
         """
@@ -1118,7 +1118,7 @@ class MemoryViewSliceType(PyrexType):
         assert self._dtype_to_py_func
         assert self._dtype_from_py_func
 
-        to_py_func = "(PyObject *(*)(char *)) " + self._dtype_to_py_func
+        to_py_func = "(PyObject *(*)(const char *)) " + self._dtype_to_py_func
         from_py_func = "(int (*)(char *, PyObject *)) " + self._dtype_from_py_func
 
         tup = (result_code, source_code, self.ndim, to_py_func, from_py_func, self.dtype.is_pyobject)
@@ -1885,6 +1885,7 @@ class BuiltinObjectType(PyObjectType):
         'dict_values': ['supports_container_type'],
         'dict_items': ['supports_container_type'],
         'zip': ['supports_container_type'],
+        'reversed': ['supports_container_type'],
     }
     _builtin_type_flag_mapping.update(
         # Extended to set '.is_exception_type' for all builtin exception types.

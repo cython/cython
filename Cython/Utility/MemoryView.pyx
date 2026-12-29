@@ -104,8 +104,13 @@ cdef extern from *:
         Py_ssize_t shape, Py_ssize_t stride, Py_ssize_t suboffset,
         int dim, int new_ndim, int *suboffset_dim,
         Py_ssize_t start, Py_ssize_t stop, Py_ssize_t step,
-        int have_start, int have_stop, int have_step,
-        bint is_slice) except -1 nogil
+        int have_start, int have_stop, int have_step) except -1 nogil
+
+    int index_memviewslice "__pyx_memoryview_index_memviewslice" (
+        {{memviewslice_name}} *dst,
+        Py_ssize_t shape, Py_ssize_t stride, Py_ssize_t suboffset,
+        int dim, int new_ndim, int suboffset_dim,
+        Py_ssize_t index) except -1 nogil
 
 
 cdef extern from "<stdlib.h>":
@@ -289,7 +294,7 @@ cdef int _allocate_buffer(array self) except -1:
 
 
 @cname("__pyx_array_new")
-cdef array array_cwrapper(tuple shape, Py_ssize_t itemsize, char *format, const char *c_mode, char *buf):
+cdef array array_cwrapper(tuple shape, Py_ssize_t itemsize, const char *format, const char *c_mode, char *buf):
     cdef array result
     cdef str mode = "fortran" if c_mode[0] == b'f' else "c"  # this often comes from a constant C string.
 
@@ -850,12 +855,10 @@ cdef memoryview memview_slice(memoryview memview, tuple indices):
     for dim, index in enumerate(indices):
         if PyIndex_Check(index):
             cindex = index
-            slice_memviewslice(
+            index_memviewslice(
                 p_dst, p_src.shape[dim], p_src.strides[dim], p_src.suboffsets[dim],
-                dim, new_ndim, p_suboffset_dim,
-                cindex, 0, 0, # start, stop, step
-                0, 0, 0, # have_{start,stop,step}
-                False)
+                dim, new_ndim, suboffset_dim,
+                cindex)
         elif index is None:
             p_dst.shape[new_ndim] = 1
             p_dst.strides[new_ndim] = 0
@@ -874,8 +877,7 @@ cdef memoryview memview_slice(memoryview memview, tuple indices):
                 p_dst, p_src.shape[dim], p_src.strides[dim], p_src.suboffsets[dim],
                 dim, new_ndim, p_suboffset_dim,
                 start, stop, step,
-                have_start, have_stop, have_step,
-                True)
+                have_start, have_stop, have_step)
             new_ndim += 1
 
     if isinstance(memview, _memoryviewslice):
@@ -956,7 +958,7 @@ cdef class _memoryviewslice(memoryview):
     # We need this only to print it's class' name
     cdef object from_object
 
-    cdef object (*to_object_func)(char *)
+    cdef object (*to_object_func)(const char *)
     cdef to_dtype_func_type to_dtype_func
 
     def __dealloc__(self):
@@ -997,7 +999,7 @@ except:
 @cname('__pyx_memoryview_fromslice')
 cdef memoryview_fromslice({{memviewslice_name}} memviewslice,
                           int ndim,
-                          object (*to_object_func)(char *),
+                          object (*to_object_func)(const char *),
                           to_dtype_func_type to_dtype_func,
                           bint dtype_is_object):
 
@@ -1088,7 +1090,7 @@ cdef memoryview_copy_from_slice(memoryview memview, {{memviewslice_name}} *memvi
     """
     Create a new memoryview object from a given memoryview object and slice.
     """
-    cdef object (*to_object_func)(char *)
+    cdef object (*to_object_func)(const char *)
     cdef to_dtype_func_type to_dtype_func
 
     if isinstance(memview, _memoryviewslice):

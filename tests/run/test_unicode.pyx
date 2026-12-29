@@ -2316,7 +2316,14 @@ class UnicodeTest(CommonTest,
         self.assertEqual(str(StrSubclassToStr("bar")), "foo")
         s = str(StrSubclassToStrSubclass("foo"))
         self.assertEqual(s, "foofoo")
-        self.assertIs(type(s), StrSubclassToStrSubclass)
+        self.assertIs(type(s), str)  # Py3.16 behaviour that we're matching
+
+        if sys.version_info >= (3, 16):
+            # Check the non-compiled behaviour
+            s = eval('str(StrSubclassToStrSubclass("foo"))')
+            self.assertEqual(s, "foofoo")
+            self.assertIs(type(s), str)
+
         s = StrSubclass(StrSubclassToStrSubclass("foo"))
         self.assertEqual(s, "foofoo")
         self.assertIs(type(s), StrSubclass)

@@ -56,6 +56,7 @@ else
 fi
 
 PYTHON_SYS_VERSION=$($PYTHON -c 'import sys; print(sys.version)')
+PYTHON_IS_WIN32=$($PYTHON -c 'import sys; print(int(sys.platform == "win32" and sys.maxsize < 2**32))')
 
 # Log versions in use
 echo "===================="
@@ -89,10 +90,11 @@ if [[ $PYTHON_VERSION != *"t" && $PYTHON_VERSION != *"-dev" && $PYTHON_VERSION !
   # On the "dev" builds it varies whether it's possible to build it so also drop it.
   $PYTHON -m pip install --no-cache-dir -U twine || exit 1
 fi
-if [[ $PYTHON_VERSION != *"-dev" ]]; then
+if [[ $PYTHON_VERSION != *"-dev" && $PYTHON_IS_WIN32 == "0" ]]; then
   $PYTHON -m pip install --no-cache-dir --pre -r test-requirements.txt || exit 1
 elif [[ ! "$SANITIZER_CFLAGS" ]]; then
   # Install packages one by one, allowing failures due to missing recent wheels.
+  # On win32, Numpy is known to fail (since it's now at a low support tier).
   cat test-requirements.txt | while read package; do python -m pip install --no-cache-dir --pre --only-binary ":all:" "$package" || true; done
 fi
 if [[ $PYTHON_VERSION == "3.13"* ]]; then
