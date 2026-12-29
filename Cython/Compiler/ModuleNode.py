@@ -852,8 +852,8 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
             type_entries = []
             for entry in module.type_entries:
                 if entry.type.is_ctuple and entry.used:
-                    if entry.name not in ctuple_names:
-                        ctuple_names.add(entry.name)
+                    if entry.cname not in ctuple_names:
+                        ctuple_names.add(entry.cname)
                         type_entries.append(entry)
                 elif definition or entry.defined_in_pxd:
                     type_entries.append(entry)

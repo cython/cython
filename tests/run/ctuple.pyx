@@ -297,3 +297,98 @@ def test_fused():
     (2.0, 2.0, 2.0)
     """
     return two_fused(1.0), three_fused(2.0)
+
+
+# "bint" and "int" are the same type in C, but ctuples of them must convert differently.
+cdef (bint, int) find_item(list items, value):
+    cdef int i
+    for i in range(len(items)):
+        if items[i] == value:
+            return True, i
+    return False, -1
+
+cdef (int, int) two_ints(int x, int y):
+    return x, y
+
+cdef (bint, bint) two_bints(int x, int y):
+    return x > 1, y > 1
+
+def test_bint_and_int_items():
+    """
+    >>> found, pair, flags = test_bint_and_int_items()
+    >>> found
+    (True, 2)
+    >>> pair
+    (3, 4)
+    >>> flags
+    (True, False)
+    """
+    return find_item([5, 6, 7], 7), two_ints(3, 4), two_bints(2, 1)
+
+def test_unpack_bint_and_int_items():
+    """
+    >>> test_unpack_bint_and_int_items()
+    (True, 0, 3, 4)
+    """
+    found, index = find_item([5], 5)
+    x, y = two_ints(3, 4)
+    return found, index, x, y
+
+def test_convert_bint_and_int_items(a, b):
+    """
+    >>> test_convert_bint_and_int_items((3, 4), (5, 6))
+    ((3, 4), (True, 6))
+    """
+    cdef (int, int) ab = a
+    cdef (bint, int) cd = b
+    return ab, cd
+
+def test_nested_bint_and_int_items(int x, int y):
+    """
+    >>> test_nested_bint_and_int_items(3, 4)
+    ((3, (3, 4)), (3, (True, 4)))
+    """
+    cdef (int, (int, int)) ints = (x, (x, y))
+    cdef (int, (bint, int)) mixed = (x, (x, y))
+    return ints, mixed
+
+def test_arrays_of_bint_and_int_items(int x, int y):
+    """
+    >>> test_arrays_of_bint_and_int_items(3, 4)
+    ([(3, 4)], [(True, 4)])
+    """
+    cdef (int, int)[1] ints = [(x, y)]
+    cdef (bint, int)[1] mixed = [(x, y)]
+    return ints, mixed
+
+def test_assign_between_bint_and_int_items(int x, int y):
+    """
+    >>> test_assign_between_bint_and_int_items(3, 4)
+    ((True, 4), (1, 1))
+    >>> test_assign_between_bint_and_int_items(0, 0)
+    ((False, 0), (0, 0))
+    """
+    cdef (bint, int) found = two_ints(x, y)
+    cdef (int, int) flags = two_bints(x, y)
+    return found, flags
+
+def test_choose_between_bint_and_int_items(int x, int y, choose_bints):
+    """
+    >>> test_choose_between_bint_and_int_items(3, 4, True)
+    (True, True)
+    >>> test_choose_between_bint_and_int_items(3, 4, False)
+    (3, 4)
+    """
+    result = two_bints(x, y) if choose_bints else two_ints(x, y)
+    return result
+
+# The C signature is the same, regardless of "bint" and "int".
+cdef (int, int) (*two_ints_func)(int, int)
+two_ints_func = two_bints
+
+def test_function_pointer(int x, int y):
+    """
+    >>> test_function_pointer(3, 0)
+    (1, 0)
+    """
+    return two_ints_func(x, y)

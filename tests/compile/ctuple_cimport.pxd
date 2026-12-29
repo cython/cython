@@ -1,5 +1,6 @@
 # Verify defined before function prototype
 cdef (int, int) get_a_ctuple()
+cdef (bint, int) get_a_bint_ctuple()
 
 # Verify defined before typedef
 ctypedef (int, double) int_double

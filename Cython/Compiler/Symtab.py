@@ -1460,17 +1460,17 @@ class ModuleScope(Scope):
             ttype = self._cached_tuple_types[components]
         except KeyError:
             ttype = self._cached_tuple_types[components] = PyrexTypes.c_tuple_type(components)
-        cname = ttype.cname
-        entry = self.lookup_here(cname)
+        name, cname = ttype.name, ttype.cname
+        entry = self.lookup_here(name)
         if not entry:
             scope = StructOrUnionScope(cname)
             for ix, component in enumerate(components):
                 scope.declare_var(name="f%s" % ix, type=component, pos=pos)
             struct_entry = self.declare_struct_or_union(
-                cname + '_struct', 'struct', scope, typedef_flag=True, pos=pos, cname=cname)
+                name + '_struct', 'struct', scope, typedef_flag=True, pos=pos, cname=cname)
             self.type_entries.remove(struct_entry)
             ttype.struct_entry = struct_entry
-            entry = self.declare_type(cname, ttype, pos, cname)
+            entry = self.declare_type(name, ttype, pos, cname)
         ttype.entry = entry
         return entry
 
