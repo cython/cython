@@ -413,6 +413,16 @@ def max_evaluation_order_cmp():
     print(max([Cmp(4), Cmp(3), Cmp(2), Cmp(1)]))
 
 
+def min_max_starred_items(first, others):
+    """
+    >>> min_max_starred_items(3, [2, 5])
+    (2, 5, 5)
+    >>> min_max_starred_items(3, [])
+    (3, 3, 3)
+    """
+    return min([first, *others]), max((*others, first)), max([*others, *others, first])
+
+
 '''
 # ticket 772
 # FIXME: signed vs. unsigned fails to safely handle intermediate results

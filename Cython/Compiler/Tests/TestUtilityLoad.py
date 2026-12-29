@@ -1,4 +1,4 @@
-from Cython.Compiler import Code, UtilityCode
+from Cython.Compiler import Code, PyrexTypes, Symtab, UtilityCode
 from ...TestUtils import TimedTest
 
 
@@ -110,3 +110,23 @@ class TestUtilityCode(TimedTest):
                     self.assertEqual(codes[m], codes[n])
                 else:
                     self.assertNotEqual(codes[m], codes[n])
+
+
+class TestCythonUtilityCodeContext(TimedTest):
+    def test_context_types_keep_their_entries(self):
+        # Types like 'c_int_type' are shared by all compilations in a process,
+        # so the utility code must not leave the entries of its own scope on them.
+        type_without_entry = PyrexTypes.CIntType(PyrexTypes.c_int_type.rank)
+        type_with_entry = PyrexTypes.CIntType(PyrexTypes.c_long_type.rank)
+        entry = Symtab.Entry("context_long", "context_long", type_with_entry)
+        type_with_entry.entry = entry
+
+        utility = UtilityCode.CythonUtilityCode(
+            "cdef {{type_a}} a\ncdef {{type_b}} b\n",
+            context={"type_a": type_without_entry, "type_b": type_with_entry})
+        tree = utility.get_tree(entries_only=True)
+
+        self.assertIs(tree.scope.lookup_here("a").type, type_without_entry)
+        self.assertIs(tree.scope.lookup_here("b").type, type_with_entry)
+        self.assertIsNone(getattr(type_without_entry, "entry", None))
+        self.assertIs(type_with_entry.entry, entry)

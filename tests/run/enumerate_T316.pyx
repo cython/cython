@@ -271,6 +271,16 @@ def py_enumerate_typed_tuple_none(x):
     for i, value in enumerate(values, 0):
         print i, value
 
+def py_enumerate_typed_list_argument_none(list values):
+    """
+    >>> py_enumerate_typed_list_argument_none([3])
+    [(0, 3)]
+    >>> py_enumerate_typed_list_argument_none(None)
+    Traceback (most recent call last):
+    TypeError: 'NoneType' object is not iterable
+    """
+    return [(i, value) for i, value in enumerate(values)]
+
 @cython.test_fail_if_path_exists("//NoneCheckNode")
 def py_enumerate_object_has_no_extra_check(x):
     """
@@ -279,3 +289,16 @@ def py_enumerate_object_has_no_extra_check(x):
     """
     for i, value in enumerate(x):
         print i, value
+
+
+def starred_targets(L, str s):
+    """
+    >>> starred_targets([2, 3], "ab")
+    [(0, [2]), (1, [3])]
+    [([0], 'a'), ([1], 'b')]
+    """
+    print([(i, rest) for i, *rest in enumerate(L)])
+    result = []
+    for *rest, value in enumerate(s):
+        result.append((rest, value))
+    print(result)
