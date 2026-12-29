@@ -883,7 +883,7 @@ class IterationTransform(Visitor.EnvTransform):
             # leave this untouched for now
             return node
         targets = node.target.args
-        if len(targets) != 2:
+        if len(targets) != 2 or any(target.is_starred for target in targets):
             # leave this untouched for now
             return node
 
@@ -1102,7 +1102,7 @@ class IterationTransform(Visitor.EnvTransform):
         key_target = value_target = tuple_target = None
         if keys and values:
             if node.target.is_sequence_constructor:
-                if len(node.target.args) == 2:
+                if len(node.target.args) == 2 and not any(arg.is_starred for arg in node.target.args):
                     key_target, value_target = node.target.args
                 else:
                     # unusual case that may or may not lead to an error
@@ -2103,7 +2103,7 @@ class EarlyReplaceBuiltinCalls(Visitor.EnvTransform):
         if len(args) <= 1:
             if len(args) == 1 and args[0].is_sequence_constructor:
                 args = args[0].args
-            if len(args) <= 1:
+            if len(args) <= 1 or any(arg.is_starred for arg in args):
                 # leave this to Python
                 return node
 

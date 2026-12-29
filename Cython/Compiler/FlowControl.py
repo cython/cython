@@ -1130,7 +1130,8 @@ class ControlFlowAnalysis(CythonTransform):
                     if function.name == 'reversed' and len(sequence.args) == 1:
                         sequence = sequence.args[0]
                     elif function.name == 'enumerate' and len(sequence.args) == 1:
-                        if target.is_sequence_constructor and len(target.args) == 2:
+                        if (target.is_sequence_constructor and len(target.args) == 2 and
+                                not any(arg.is_starred for arg in target.args)):
                             iterator = sequence.args[0]
                             if iterator.is_name:
                                 iterator_type = iterator.infer_type(env)

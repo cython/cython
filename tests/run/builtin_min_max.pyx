@@ -310,6 +310,16 @@ def test_maxN():
     print max(my_int, my_int, 2, my_int, 0, my_pyint, my_int, len(my_list))
 
 
+def min_max_starred_items(first, others):
+    """
+    >>> min_max_starred_items(3, [2, 5])
+    (2, 5, 5)
+    >>> min_max_starred_items(3, [])
+    (3, 3, 3)
+    """
+    return min([first, *others]), max((*others, first)), max([*others, *others, first])
+
+
 '''
 # ticket 772
 # FIXME: signed vs. unsigned fails to safely handle intermediate results
