@@ -1,10 +1,29 @@
 # mode: run
-# tag: listcomp, comprehension
+# tag: listcomp, comprehension, gh2844
 
 # cython: test_assert_c_code_has = __Pyx_ListComp_Append\(
 # cython: test_assert_c_code_has = __Pyx_ListComp_AppendAndDecref\(
+# cython: test_assert_c_code_has = \w+ = __Pyx_ListComp_New\(
 
 cimport cython
+
+
+def range_listcomp(bounds, item):
+    """
+    >>> range_listcomp(iter([4]), lambda i: i * i)
+    [0, 1, 4, 9]
+    >>> range_listcomp(iter([0]), None)
+    []
+    >>> range_listcomp(iter([-2]), None)
+    []
+    >>> range_listcomp(iter([5]), [1, 2].__getitem__)
+    Traceback (most recent call last):
+    ...
+    IndexError: list index out of range
+    """
+    cdef Py_ssize_t i
+    # A second evaluation of the bound would exhaust the iterator.
+    return [item(i) for i in range(next(bounds))]
 
 
 def smoketest():

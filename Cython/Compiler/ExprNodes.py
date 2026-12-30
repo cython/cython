@@ -9666,8 +9666,28 @@ class ComprehensionNode(ScopedExprNode):
     def generate_result_code(self, code):
         self.generate_operation_code(code)
 
+    def can_preallocate_list(self):
+        # Only an unconditional, single append for each iteration of range(n).
+        from .UtilNodes import LetNode
+        if not isinstance(self.loop, LetNode) or self.append.unpacking:
+            return False
+        loop = self.loop.body
+        return (
+            isinstance(loop, Nodes.ForFromStatNode) and loop.from_range and loop.body is self.append
+            and loop.relation1 == '<=' and loop.relation2 == '<'
+            and loop.bound1.constant_result == 0 and loop.step is not None and loop.step.constant_result == 1
+            and isinstance(loop.bound2, CoerceToTempNode) and loop.bound2.arg is self.loop.lazy_temp
+            and self.loop.temp_expression.type.is_int
+        )
+
     def generate_operation_code(self, code):
-        if self.type.is_pylist_type:
+        preallocate = self.type.is_pylist_type and self.can_preallocate_list()
+        if preallocate:
+            # Use the loop's temporary so the range bound is evaluated exactly once.
+            self.loop.setup_temp_expr(code)
+            code.globalstate.use_utility_code(UtilityCode.load_cached("ListCompNew", "Optimize.c"))
+            create_code = f'__Pyx_ListComp_New({self.loop.temp})'
+        elif self.type.is_pylist_type:
             create_code = 'PyList_New(0)'
         elif self.type.is_pyset_type:
             create_code = 'PySet_New(NULL)'
@@ -9680,7 +9700,11 @@ class ComprehensionNode(ScopedExprNode):
             code.error_goto_if_null(self.result(), self.pos)))
 
         self.generate_gotref(code)
-        self.loop.generate_execution_code(code)
+        if preallocate:
+            self.loop.body.generate_execution_code(code)
+            self.loop.teardown_temp_expr(code)
+        else:
+            self.loop.generate_execution_code(code)
 
     def annotate(self, code):
         self.loop.annotate(code)
