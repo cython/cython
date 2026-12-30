@@ -9,26 +9,33 @@ int
 main(int argc, char *argv[])
 {
     PyObject *pmodule;
-    wchar_t *program;
+    PyStatus status;
+    PyConfig config;
 
-    program = Py_DecodeLocale(argv[0], NULL);
-    if (program == NULL) {
-        fprintf(stderr, "Fatal error: cannot decode argv[0], got %d arguments\n", argc);
-        exit(1);
-    }
-
-    /* Add a built-in module, before Py_Initialize */
+    /* Register the built-in module before initializing Python. */
     if (PyImport_AppendInittab("embedded", PyInit_embedded) == -1) {
         fprintf(stderr, "Error: could not extend in-built modules table\n");
         exit(1);
     }
 
-    /* Pass argv[0] to the Python interpreter */
-    Py_SetProgramName(program);
-
-    /* Initialize the Python interpreter.  Required.
-       If this step fails, it will be a fatal error. */
-    Py_Initialize();
+    PyConfig_InitPythonConfig(&config);
+    /* Pass the application's arguments through to sys.argv unchanged. */
+    config.parse_argv = 0;
+    if (argc && argv) {
+        status = PyConfig_SetBytesString(&config, &config.program_name, argv[0]);
+        if (PyStatus_Exception(status)) {
+            goto init_error;
+        }
+        status = PyConfig_SetBytesArgv(&config, argc, argv);
+        if (PyStatus_Exception(status)) {
+            goto init_error;
+        }
+    }
+    status = Py_InitializeFromConfig(&config);
+    if (PyStatus_Exception(status)) {
+        goto init_error;
+    }
+    PyConfig_Clear(&config);
 
     /* You must import the module before calling any
        function in the module. */
@@ -49,14 +56,17 @@ main(int argc, char *argv[])
     /* ... */
 
     /* Clean up after using CPython. */
-    PyMem_RawFree(program);
-    Py_Finalize();
-
+    if (Py_FinalizeEx() < 0) {
+        return 2;
+    }
     return 0;
 
-    /* Clean up in the error cases above. */
+init_error:
+    PyConfig_Clear(&config);
+    Py_ExitStatusException(status);
+
+    /* Clean up after an error in the initialized interpreter. */
 exit_with_error:
-    PyMem_RawFree(program);
     Py_Finalize();
     return 1;
 }

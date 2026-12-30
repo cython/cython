@@ -197,8 +197,10 @@ Not initializing the Python interpreter
 
 Cython doesn't compile to "pure stand-alone C code". Instead Cython compiles to a bunch of
 Python C API calls that depend on the Python interpreter. Therefore, in your main function
-you *must* initialize the Python interpreter with ``Py_Initialize()``. You should do this
-as early as possible in your ``main()`` function.
+you *must* initialize the Python interpreter. Do this as early as possible in
+``main()``. The example above uses ``Py_InitializeFromConfig()`` to pass the
+program name and command-line arguments to Python. For the default configuration,
+you can use ``Py_Initialize()``.
 
 Very occasionally you may get away without it, for exceptionally simple programs. This
 is pure luck, and you should not rely on it. There is no "safe subset" of Cython that's
