@@ -375,7 +375,7 @@ class UtilityCodeBase(AbstractUtilityCode):
                     type = 'impl'
                 utility = utilities[name]
             else:
-                tag_value = m.group('tag')
+                tag_value: str = m.group('tag')
                 if ':' not in tag_value:
                     raise RuntimeError(f"Found invalid tag '{tag_value}' in utility section {name}.{type}")
 
@@ -801,7 +801,7 @@ def add_macro_processor(*macro_names, regex=None, is_module_specific=False, _las
 def _wrap_c_string(_, matchobj):
     """Replace CSTRING('''xyz''') by a C compatible string, taking care of line breaks.
     """
-    content = matchobj.group(1).replace('"', r'\042')
+    content: str = matchobj.group(1).replace('"', r'\042')
     return ''.join(
         f'"{line}\\n"\n' if not line.endswith('\\') or line.endswith('\\\\') else f'"{line[:-1]}"\n'
         for line in content.splitlines())
@@ -862,7 +862,7 @@ def _inject_string_constant(output, matchobj):
 def _inject_empty_collection_constant(output, matchobj):
     """Replace 'EMPTY(bytes|tuple|...)' by a constant Python identifier cname.
     """
-    type_name = matchobj.group(1)
+    type_name: str = matchobj.group(1)
     return "%s->%s" % (
         Naming.modulestateglobal_cname,
         getattr(Naming, f'empty_{type_name}'))
@@ -1978,7 +1978,7 @@ class GlobalState:
 
         # Store and decompress the string data.
 
-        compressions = []
+        compressions: list[tuple[int, str, bytes]] = []
         default_compression = 0  # no compression
         min_size_seen = None
         for algo_number, algo_name, compress in compression_algorithms:

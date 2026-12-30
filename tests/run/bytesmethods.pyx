@@ -11,9 +11,15 @@ SSIZE_T_MIN = PY_SSIZE_T_MIN
 b_a = b'a'
 b_b = b'b'
 
+fake_none = object()
+
+
+### .startswith()
 
 @cython.test_assert_path_exists(
-    "//PythonCapiCallNode")
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_Tailmatch']",
+)
 @cython.test_fail_if_path_exists(
     "//SimpleCallNode")
 def bytes_startswith(bytes s, sub, start=None, stop=None):
@@ -36,10 +42,31 @@ def bytes_startswith(bytes s, sub, start=None, stop=None):
     True
     >>> bytes_startswith(b_a+b_b, bytearray(b_b))
     False
+    >>> bytes_startswith(b_a, b_a, fake_none)
+    True
+    >>> bytes_startswith(b_a, b_b, fake_none)
+    False
+    >>> bytes_startswith(b_a, b_a, fake_none, fake_none)
+    True
+    >>> bytes_startswith(b_a, b_a, fake_none, 0)
+    False
+    >>> bytes_startswith(b_a, b_a, 0, fake_none)
+    True
+    >>> bytes_startswith(b_a, b_a, 1, fake_none)
+    False
     """
 
     if start is None:
       return s.startswith(sub)
+    elif start is fake_none and stop is fake_none:
+      return s.startswith(sub, None, None)
+    elif start is fake_none:
+      if stop is None:
+        return s.startswith(sub, None)
+      else:
+        return s.startswith(sub, None, stop)
+    elif stop is fake_none:
+      return s.startswith(sub, start, None)
     elif stop is None:
       return s.startswith(sub, start)
     else:
@@ -47,7 +74,126 @@ def bytes_startswith(bytes s, sub, start=None, stop=None):
 
 
 @cython.test_assert_path_exists(
-    "//PythonCapiCallNode")
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_TailmatchSingle']",
+)
+@cython.test_fail_if_path_exists(
+    "//SimpleCallNode")
+def startswith_bytes_ab_space(s: bytes, start=None, end=None):
+    """
+    >>> def test_startswith_bytes_ab_space(s, start, end):
+    ...     py = s.startswith(b'ab ', start, end)
+    ...     cy = startswith_bytes_ab_space(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_startswith_bytes_ab_space(b'ab cd ef', None, None)
+    True
+    >>> test_startswith_bytes_ab_space(b'xyz', None, None)
+    False
+    >>> test_startswith_bytes_ab_space(b'ab cd ef', 1, None)
+    False
+    """
+    return s.startswith(b'ab ', start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_TailmatchSingle']",
+)
+@cython.test_fail_if_path_exists(
+    "//SimpleCallNode")
+def startswith_bytes_cd(s: bytes, start=None, end=None):
+    """
+    >>> def test_startswith_bytes_cd(s, start, end):
+    ...     py = s.startswith(b'cd', start, end)
+    ...     cy = startswith_bytes_cd(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_startswith_bytes_cd(b'cd ef', None, None)
+    True
+    >>> test_startswith_bytes_cd(b'ab cd ef', None, None)
+    False
+    >>> test_startswith_bytes_cd(b'ab cd ef', 3, None)
+    True
+    """
+    return s.startswith(b'cd', start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_TailmatchSingle']",
+)
+@cython.test_fail_if_path_exists(
+    "//SimpleCallNode")
+def startswith_bytes_empty(s: bytes, start=None, end=None):
+    """
+    >>> def test_startswith_bytes_empty(s, start, end):
+    ...     py = s.startswith(b'', start, end)
+    ...     cy = startswith_bytes_empty(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_startswith_bytes_empty(b'ab cd ef', None, None)
+    True
+    >>> test_startswith_bytes_empty(b'', None, None)
+    True
+    >>> test_startswith_bytes_empty(b'ab cd ef', 3, 3)
+    True
+    """
+    return s.startswith(b'', start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_TailmatchTuple']",
+)
+@cython.test_fail_if_path_exists(
+    "//SimpleCallNode")
+def startswith_bytes_tuple(s: bytes, start=None, end=None):
+    """
+    >>> def test_startswith_bytes_tuple(s, start, end):
+    ...     py = s.startswith((b'xx', b'ab'), start, end)
+    ...     cy = startswith_bytes_tuple(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_startswith_bytes_tuple(b'ab cd ef', None, None)
+    True
+    >>> test_startswith_bytes_tuple(b'xyz', None, None)
+    False
+    >>> test_startswith_bytes_tuple(b'xx!', 0, 2)
+    True
+    """
+    return s.startswith((b'xx', b'ab'), start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_TailmatchTuple']",
+)
+@cython.test_fail_if_path_exists(
+    "//SimpleCallNode")
+def startswith_bytes_empty_tuple(s: bytes, start=None, end=None):
+    """
+    >>> def test_startswith_bytes_empty_tuple(s, start, end):
+    ...     py = s.startswith((), start, end)
+    ...     cy = startswith_bytes_empty_tuple(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_startswith_bytes_empty_tuple(b'ab cd ef', None, None)
+    False
+    >>> test_startswith_bytes_empty_tuple(b'', None, None)
+    False
+    >>> test_startswith_bytes_empty_tuple(b'ab cd ef', 0, 0)
+    False
+    """
+    return s.startswith((), start, end)
+
+
+### .endswith()
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_Tailmatch']",
+)
 @cython.test_fail_if_path_exists(
     "//SimpleCallNode")
 def bytes_endswith(bytes s, sub, start=None, stop=None):
@@ -79,6 +225,176 @@ def bytes_endswith(bytes s, sub, start=None, stop=None):
     else:
       return s.endswith(sub, start, stop)
 
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_TailmatchSingle']",
+)
+@cython.test_fail_if_path_exists(
+    "//SimpleCallNode")
+def endswith_bytes_ef(s: bytes, start=None, end=None):
+    """
+    >>> def test_endswith_bytes_ef(s, start, end):
+    ...     py = s.endswith(b'ef', start, end)
+    ...     cy = endswith_bytes_ef(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_endswith_bytes_ef(b'ab cd ef', None, None)
+    True
+    >>> test_endswith_bytes_ef(b'xyz', None, None)
+    False
+    >>> test_endswith_bytes_ef(b'ab cd ef', 0, 5)
+    False
+    """
+    return s.endswith(b'ef', start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_TailmatchSingle']",
+)
+@cython.test_fail_if_path_exists(
+    "//SimpleCallNode")
+def endswith_bytes_cd_space(s: bytes, start=None, end=None):
+    """
+    >>> def test_endswith_bytes_cd_space(s, start, end):
+    ...     py = s.endswith(b'cd ', start, end)
+    ...     cy = endswith_bytes_cd_space(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_endswith_bytes_cd_space(b'ab cd ', None, None)
+    True
+    >>> test_endswith_bytes_cd_space(b'ab cd ef', None, None)
+    False
+    >>> test_endswith_bytes_cd_space(b'ab cd ef', 0, 6)
+    True
+    """
+    return s.endswith(b'cd ', start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_TailmatchSingle']",
+)
+@cython.test_fail_if_path_exists(
+    "//SimpleCallNode")
+def endswith_bytes_empty(s: bytes, start=None, end=None):
+    """
+    >>> def test_endswith_bytes_empty(s, start, end):
+    ...     py = s.endswith(b'', start, end)
+    ...     cy = endswith_bytes_empty(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_endswith_bytes_empty(b'xyz', None, None)
+    True
+    >>> test_endswith_bytes_empty(b'', None, None)
+    True
+    >>> test_endswith_bytes_empty(b'ab cd ef', 0, 0)
+    True
+    >>> test_endswith_bytes_empty(None, 0, 0)
+    Traceback (most recent call last):
+    AttributeError: 'NoneType' object has no attribute 'endswith'
+    """
+    return s.endswith(b'', start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_TailmatchTuple']",
+)
+@cython.test_fail_if_path_exists(
+    "//SimpleCallNode")
+def endswith_bytes_tuple(s: bytes, start=None, end=None):
+    """
+    >>> def test_endswith_bytes_tuple(s, start, end):
+    ...     py = s.endswith((b'xx', b'ef'), start, end)
+    ...     cy = endswith_bytes_tuple(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_endswith_bytes_tuple(b'ab cd ef', None, None)
+    True
+    >>> test_endswith_bytes_tuple(b'xyz', None, None)
+    False
+    >>> test_endswith_bytes_tuple(b'ab cd ef', 0, 5)
+    False
+    """
+    return s.endswith((b'xx', b'ef'), start, end)
+
+
+@cython.test_assert_path_exists(
+    "//PythonCapiCallNode",
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_TailmatchTuple']",
+)
+@cython.test_fail_if_path_exists(
+    "//SimpleCallNode")
+def endswith_bytes_empty_tuple(s: bytes, start=None, end=None):
+    """
+    >>> def test_endswith_bytes_empty_tuple(s, start, end):
+    ...     py = s.endswith((), start, end)
+    ...     cy = endswith_bytes_empty_tuple(s, start, end)
+    ...     assert py == cy, (py, cy)
+    ...     return cy
+    >>> test_endswith_bytes_empty_tuple(b'ab cd ef', None, None)
+    False
+    >>> test_endswith_bytes_empty_tuple(b'', None, None)
+    False
+    >>> test_endswith_bytes_empty_tuple(b'ab cd ef', 0, 0)
+    False
+    >>> test_endswith_bytes_empty_tuple(None, 0, 0)
+    Traceback (most recent call last):
+    AttributeError: 'NoneType' object has no attribute 'endswith'
+    """
+    return s.endswith((), start, end)
+
+
+### .find()
+
+def bytes_find(bytes s, sub, start=None, stop=None):
+    """
+    >>> bytes_find(b_a, b_a)
+    0
+    >>> bytes_find(b_a+b_b, b_a)
+    0
+    >>> bytes_find(b_a, b_b)
+    -1
+    >>> bytes_find(b_a+b_b, b_b)
+    1
+    >>> bytes_find(b_a, b_a, 1)
+    -1
+    >>> bytes_find(b_a, b_a, 0, 0)
+    -1
+    >>> bytes_find(b_a, b_a, fake_none)
+    0
+    >>> bytes_find(b_a, b_b, fake_none)
+    -1
+    >>> bytes_find(b_a, b_a, fake_none, fake_none)
+    0
+    >>> bytes_find(b_a, b_a, fake_none, 0)
+    -1
+    >>> bytes_find(b_a, b_a, 0, fake_none)
+    0
+    >>> bytes_find(b_a, b_a, 1, fake_none)
+    -1
+    """
+
+    if start is None:
+      return s.find(sub)
+    elif start is fake_none and stop is fake_none:
+      return s.find(sub, None, None)
+    elif start is fake_none:
+      if stop is None:
+        return s.find(sub, None)
+      else:
+        return s.find(sub, None, stop)
+    elif stop is fake_none:
+      return s.find(sub, start, None)
+    elif stop is None:
+      return s.find(sub, start)
+    else:
+      return s.find(sub, start, stop)
+
+
+### .decode()
 
 @cython.test_assert_path_exists(
     "//PythonCapiCallNode")
@@ -176,6 +492,34 @@ def bytes_decode(bytes s, start=None, stop=None):
         return s[start:stop].decode('utf8')
 
 
+@cython.test_fail_if_path_exists(
+    "//SimpleCallNode",
+    "//PythonCapiCallNode")
+def bytes_literal_decode():
+    """
+    >>> for s in bytes_literal_decode(): print(s)
+    abc
+    abc
+    abc
+    ac
+    """
+    return (
+        b'abc'.decode(),
+        b'abc'.decode('utf8'),
+        b'abc'.decode('ascii', 'strict'),
+        b'a\xffc'.decode('ascii', 'ignore'),
+    )
+
+
+def bytes_literal_decode_error():
+    """
+    >>> bytes_literal_decode_error()  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+    UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 1: ...
+    """
+    return b'a\xffc'.decode()
+
+
 @cython.test_assert_path_exists(
     "//PythonCapiCallNode")
 @cython.test_fail_if_path_exists(
@@ -257,6 +601,8 @@ def bytes_decode_unbound_method(bytes s, start=None, stop=None):
         return bytes.decode(s[start:stop], 'utf8')
 
 
+### .join()
+
 @cython.test_assert_path_exists(
     "//SimpleCallNode",
     "//SimpleCallNode//NoneCheckNode",
@@ -285,6 +631,9 @@ def literal_join(*args):
     result = b'|'.join(args)
     assert cython.typeof(result) == 'bytes object', cython.typeof(result)
     return result
+
+
+### .fromhex()
 
 def fromhex(bytes b):
     """

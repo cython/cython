@@ -247,3 +247,16 @@ def convert_target_enumerate_start(L, int n):
     cdef int a,b
     for a, b in enumerate(L, n):
         print a,b
+
+
+def starred_targets(L, str s):
+    """
+    >>> starred_targets([2, 3], "ab")
+    [(0, [2]), (1, [3])]
+    [([0], 'a'), ([1], 'b')]
+    """
+    print([(i, rest) for i, *rest in enumerate(L)])
+    result = []
+    for *rest, value in enumerate(s):
+        result.append((rest, value))
+    print(result)

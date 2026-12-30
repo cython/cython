@@ -447,7 +447,7 @@ class ExceptionTests(TimedTest):
             self.assertEqual(w.filename, None)
             self.assertEqual(w.filename2, None)
 
-    @unittest.skipUnless(sys.platform == 'win32',
+    @unittest.skipUnless(sys.platform == 'win32' and sys.implementation.name == 'cpython',
                          'test specific to Windows')
     def test_windows_message(self):
         """Should fill in unknown error code in Windows error message"""

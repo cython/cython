@@ -1,10 +1,11 @@
+import copy
 import sys
 from io import StringIO, BytesIO
 
 from Cython.Utils import (
     _CACHE_NAME_PATTERN, _build_cache_name, _find_cache_attributes,
     build_hex_version, cached_method, clear_method_caches, try_finally_contextmanager,
-    print_version, normalise_float_repr, detect_opened_file_encoding
+    print_version, normalise_float_repr, detect_opened_file_encoding, OrderedSet
 )
 from Cython.TestUtils import TimedTest
 
@@ -235,3 +236,32 @@ class TestCythonUtils(TimedTest):
                 ascii = detect_opened_file_encoding(
                     make_fake_file(ascii_variation))
                 self.assertEqual(ascii, "ascii", ascii_variation)
+
+
+class TestOrderedSet(TimedTest):
+    def test_contains_and_len(self):
+        s = OrderedSet("cab")
+        self.assertIn("a", s)
+        self.assertNotIn("x", s)
+        self.assertEqual(len(s), 3)
+        self.assertEqual(len(OrderedSet()), 0)
+
+    def test_discard(self):
+        s = OrderedSet("cabd")
+        s.discard("a")
+        s.discard("x")
+        self.assertEqual(list(s), ["c", "b", "d"])
+
+    def test_inplace_difference(self):
+        s = orig = OrderedSet("cabd")
+        s -= {"a", "x"}
+        self.assertIs(s, orig)
+        self.assertEqual(list(s), ["c", "b", "d"])
+
+    def test_deepcopy(self):
+        # Syntax tree nodes that get deep-copied keep their control flow state in ordered sets.
+        s = OrderedSet("cab")
+        copied = copy.deepcopy(s)
+        self.assertIsInstance(copied, OrderedSet)
+        self.assertIsNot(copied, s)
+        self.assertEqual(list(copied), ["c", "a", "b"])

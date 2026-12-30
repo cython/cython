@@ -3,7 +3,7 @@ cython.declare(PyrexTypes=object, Naming=object, ExprNodes=object, Nodes=object,
                Options=object, UtilNodes=object, LetNode=object,
                LetRefNode=object, TreeFragment=object, EncodedString=object,
                error=object, warning=object, copy=object, hashlib=object,
-               itemgetter=object)
+               itemgetter=object, OrderedSet=object)
 
 import copy
 import hashlib
@@ -24,6 +24,7 @@ from .UtilNodes import LetNode, LetRefNode
 from .TreeFragment import TreeFragment
 from .StringEncoding import EncodedString
 from .Errors import error, warning, CompileError, InternalError
+from ..Utils import OrderedSet
 
 
 class SkipDeclarations:
@@ -649,7 +650,8 @@ def sort_common_subsequences(items):
             items[new_pos] = item
 
 
-def unpack_string_to_character_literals(literal):
+@cython.cfunc
+def unpack_string_to_character_literals(literal) -> list:
     chars = []
     pos = literal.pos
     stype = literal.__class__
@@ -669,26 +671,31 @@ def flatten_parallel_assignments(input: list, output: list):
     #  sides into a list of equivalent assignments between the
     #  individual elements.  This transformation is applied
     #  recursively, so that nested structures get matched as well.
-    rhs = input[-1]
-    if (not (rhs.is_sequence_constructor or isinstance(rhs, ExprNodes.UnicodeNode))
-            or not sum([lhs.is_sequence_constructor for lhs in input[:-1]])):
+
+    *cascaded_lhs, rhs = input
+
+    if not any([lhs.is_sequence_constructor for lhs in cascaded_lhs]):
         output.append(input)
         return
 
-    complete_assignments = []
-
-    if rhs.is_sequence_constructor:
+    if rhs.is_sequence_constructor and not any([arg.is_starred for arg in rhs.args]):
+        # A starred RHS item has an unknown length, so it cannot be paired up at compile time.
         rhs_args = rhs.args
-    elif rhs.is_string_literal:
+    elif rhs.is_string_literal and isinstance(rhs, ExprNodes.UnicodeNode):
+        # Unpacking bytes literals should probably differ between language levels.
         rhs_args = unpack_string_to_character_literals(rhs)
+    else:
+        output.append(input)
+        return
 
     starred_targets: cython.Py_ssize_t
     lhs_size: cython.Py_ssize_t
     rhs_size: cython.Py_ssize_t = len(rhs_args)
     lhs_targets = [[] for _ in range(rhs_size)]
     starred_assignments = []
+    complete_assignments = []
 
-    for lhs in input[:-1]:
+    for lhs in cascaded_lhs:
         if not lhs.is_sequence_constructor:
             if lhs.is_starred:
                 error(lhs.pos, "starred assignment target must be in a list or tuple")
@@ -707,6 +714,9 @@ def flatten_parallel_assignments(input: list, output: list):
                   % (rhs_size, (rhs_size != 1) and 's' or ''))
             output.append([lhs,rhs])
             continue
+        elif starred_targets and lhs.args[-1].is_starred and lhs_size - 1 == rhs_size:
+            # Nothing is left for the starred target, the runtime unpacking gives it an empty list.
+            output.append([lhs, rhs])
         elif starred_targets:
             map_starred_assignment(lhs_targets, starred_assignments,
                                    lhs.args, rhs_args)
@@ -950,13 +960,13 @@ class InterpretCompilerDirectives(CythonTransform):
     def _check_valid_cython_module(self, pos, module_name):
         if not module_name.startswith("cython."):
             return
-        submodule = module_name.split('.', 2)[1]
+        submodule: str = module_name.split('.', 2)[1]
         if submodule in self.valid_cython_submodules:
             return
 
         extra = ""
         # This is very rarely used, so don't waste space on static tuples.
-        hints = [
+        hints: list[list[str]] = [
             line.split() for line in """\
                 imp                  cimports
                 cimp                 cimports
@@ -2402,11 +2412,11 @@ if VALUE is not None:
                     with CRITICAL_SECTION(self):
                         state = ({members})
                         _dict = getattr(self, '__dict__', None)
-                    if _dict is not None and _dict:
-                        state += (_dict,)
-                        use_setstate = True
-                    else:
-                        use_setstate = {any_notnone_members}
+                        if _dict is not None and _dict:
+                            state += (_dict,)
+                            use_setstate = True
+                        else:
+                            use_setstate = {any_notnone_members}
                     if use_setstate:
                         return {unpickle_func_name}, (type(self), {checksums[0]}, None), state
                     else:
@@ -2961,7 +2971,8 @@ class AnalyseExpressionsTransform(CythonTransform):
     def visit_ModuleNode(self, node):
         node.scope.infer_types()
         node.body = node.body.analyse_expressions(node.scope)
-        self.positions = [{node.pos}]
+        # Ordering matters: _build_positions() sorts by line and column, but not by source.
+        self.positions = [OrderedSet([node.pos])]
         self.visitchildren(node)
         self._build_positions(node)
         return node
@@ -2975,7 +2986,7 @@ class AnalyseExpressionsTransform(CythonTransform):
             # Share positions between function and Python wrapper.
             local_positions = self.positions[-1]
         else:
-            local_positions = {node.pos}
+            local_positions = OrderedSet([node.pos])
         self.positions.append(local_positions)
 
         self.visitchildren(node)
@@ -3026,7 +3037,7 @@ class AnalyseExpressionsTransform(CythonTransform):
         # Thus, it's not completely correct to just ignore the source files when sorting the line numbers,
         # but it also doesn't hurt much for the moment. Eventually, we might need different CodeObjects
         # even within a single function if it uses code from different sources / line number ranges.
-        positions: list = sorted(
+        positions: list[tuple] = sorted(
             self.positions.pop(),
             key=itemgetter(1, 2),  # (line, column)
             # Build ranges backwards to know the end column before we see the start column in the same line.
@@ -3623,6 +3634,11 @@ class CreateClosureClasses(CythonTransform):
         cscope = node.entry.scope
         while cscope.is_py_class_scope or cscope.is_c_class_scope:
             cscope = cscope.outer_scope
+
+        if from_closure and getattr(cscope, 'scope_class', None) is None:
+            # The enclosing function never got a closure class (e.g. closures
+            # inside cpdef functions, which already report an error).
+            return
 
         if not from_closure and (self.path or inner_node):
             if not inner_node:
@@ -4311,6 +4327,8 @@ class TransformBuiltinMethods(EnvTransform):
                 else:
                     node = InterpretCompilerDirectives.unop_method_nodes[function](
                         node.function.pos, operand=node.args[0])
+                    if isinstance(node, ExprNodes.TypeofNode):
+                        node.operand = self.visit(node.operand)
             elif function in InterpretCompilerDirectives.binop_method_nodes:
                 if len(node.args) != 2:
                     error(node.function.pos, "%s() takes exactly two arguments" % function)

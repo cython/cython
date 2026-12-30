@@ -437,8 +437,10 @@ def get_openmp_compiler_flags(language):
     if not gcc_version:
         if sys.platform == 'win32':
             return '/openmp', ''
+        elif get_clang_version(language) and sys.platform != "darwin":
+            return '-fopenmp', '-fopenmp'
         else:
-            return None # not gcc - FIXME: do something about other compilers
+            return None # not a known compiler
 
     # gcc defines "__int128_t", assume that at least all 64 bit architectures have it
     global COMPILER_HAS_INT128
@@ -1623,9 +1625,9 @@ class CythonCompileTestCase(unittest.TestCase):
 
 class CythonRunTestCase(CythonCompileTestCase):
     def setUp(self):
+        super().setUp()
         from Cython.Compiler import Options
         Options.clear_to_none = False
-        super().setUp()
 
     def description_name(self):
         and_ = "and " if WITH_COMPILE else ""
@@ -1822,13 +1824,13 @@ class CythonUnitTestCase(CythonRunTestCase):
 
 class CythonPyregrTestCase(TimedTest, CythonRunTestCase):
     def setUp(self):
+        super().setUp()
         from Cython.Compiler import Options
         Options.error_on_unknown_names = False
         Options.error_on_uninitialized = False
         Options._directive_defaults.update(dict(
             binding=True, always_allow_keywords=True,
             set_initial_path="SOURCEFILE"))
-        super().setUp()
 
     def related_files(self, test_directory, module_name):
         return _list_pyregr_data_files(test_directory)
@@ -3173,8 +3175,8 @@ def runtests(options, cmd_args, coverage=None):
         bug_files = [
             ('bugs.txt', True),
             ('pypy_bugs.txt', IS_PYPY),
-            ('pypy_crash_bugs.txt', IS_PYPY),
             ('pypy_implementation_detail_bugs.txt', IS_PYPY),
+            ('pypy_pre_312_bugs.txt', IS_PYPY and sys.version_info < (3, 12)),
             ('graal_bugs.txt', IS_GRAAL),
             ('graal_25_0_bugs.txt', IS_GRAAL and sys.implementation.version[:2] == (25, 0)),
             ('limited_api_bugs.txt', options.limited_api),

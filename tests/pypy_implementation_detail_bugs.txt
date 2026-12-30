@@ -9,6 +9,7 @@ run.extstarargs
 # refcounting-specific tests
 double_dealloc_T796
 run.exceptionrefcount
+run.list_append_memoryerror
 run.capiimpl
 run.refcount_in_meth
 sequential_parallel
@@ -21,13 +22,8 @@ run.parallel
 memoryview[.]borrowed_refs
 
 # tests for things that don't exist in cpyext
-compile.pylong
-run.datetime_pxd
-run.datetime_cimport
-run.datetime_members
 run.extern_builtins_T258
 run.pstats_profile_test
-run.longintrepr
 
 # tests probably rely on immediate GC (although maybe the tests could be tweaked so
 # only these bits don't run in PyPy?)
@@ -38,11 +34,21 @@ memoryview.memoryview_pep484_typing
 run.cpp_classes
 run.cpp_classes_def
 
-# relies on cimport array (which has a different structure in PyPy)
+# relies on cimport array (which has a different structure in PyPy).
+# cpython/array.pxd warns about this at compile time: PyPy's array.array is
+# interp-level and has no C struct behind PyObject_HEAD.
 memoryview_inplace_division
 run.pyarray
 run.array_cimport
+run.cython_includes
 
-# relies on deprecated unicode APIs that will be removed in python3.12
-# exposing the underlying unicode buffer in PyPy is not thread-safe
-run.py_unicode_strings
+# cython --embed generates a main() that uses the PEP 587 PyConfig/PyStatus
+# init API, which cpyext does not provide.
+embedded
+embed_modules
+
+# expects the error checks CPython makes in tp_new_wrapper() and in Cython's
+# own __Pyx_validate_bases_tuple().  PyPy allows these calls instead, which is
+# safe but not identical: see the comment in cpyext's tp_new_wrapper().
+run.tp_new
+run.cdef_multiple_inheritance_errors
