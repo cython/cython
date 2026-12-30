@@ -513,6 +513,7 @@ static char __Pyx_Coroutine_test_and_set_is_running(__pyx_CoroutineObject *gen);
 static void __Pyx_Coroutine_unset_is_running(__pyx_CoroutineObject *gen);
 static char __Pyx_Coroutine_get_is_running(__pyx_CoroutineObject *gen);
 static PyObject *__Pyx_Coroutine_get_is_running_getter(PyObject *gen, void *closure);
+static PyObject *__Pyx_Coroutine_get_is_suspended_getter(PyObject *gen, void *closure);
 
 #if __PYX_HAS_PY_AM_SEND == 2
 static void __Pyx_SetBackportTypeAmSend(PyTypeObject *type, __Pyx_PyAsyncMethodsStruct *static_amsend_methods, __Pyx_pyiter_sendfunc am_send); /* proto */
@@ -1724,6 +1725,16 @@ static PyObject *__Pyx_Coroutine_get_is_running_getter(PyObject *gen, void *clos
     if (result) Py_RETURN_TRUE;
     else Py_RETURN_FALSE;
 }
+static PyObject *__Pyx_Coroutine_get_is_suspended_getter(PyObject *gen, void *closure) {
+    __pyx_CoroutineObject *self = (__pyx_CoroutineObject*)gen;
+    int suspended;
+    CYTHON_UNUSED_VAR(closure);
+    __Pyx_BEGIN_CRITICAL_SECTION(gen);
+    // The running coroutine can change resume_label outside the critical section.
+    suspended = !self->is_running && self->resume_label > 0;
+    __Pyx_END_CRITICAL_SECTION();
+    return PyBool_FromLong(suspended);
+}
 
 #if __PYX_HAS_PY_AM_SEND == 2
 static void __Pyx_SetBackportTypeAmSend(PyTypeObject *type, __Pyx_PyAsyncMethodsStruct *static_amsend_methods, __Pyx_pyiter_sendfunc am_send) {
@@ -1962,6 +1973,7 @@ static PyGetSetDef __pyx_Coroutine_getsets[] = {
      PyDoc_STR("Frame of the coroutine"), 0},
     // getter rather than member for thread safety.
     {"cr_running", __Pyx_Coroutine_get_is_running_getter, NULL, NULL, NULL},
+    {"cr_suspended", __Pyx_Coroutine_get_is_suspended_getter, NULL, NULL, NULL},
     {0, 0, 0, 0, 0}
 };
 
@@ -2163,6 +2175,7 @@ static PyGetSetDef __pyx_Generator_getsets[] = {
     {"gi_frame", (getter)__Pyx_Coroutine_get_frame, NULL,
      PyDoc_STR("Frame of the generator"), 0},
     {"gi_running", __Pyx_Coroutine_get_is_running_getter, NULL, NULL, NULL},
+    {"gi_suspended", __Pyx_Coroutine_get_is_suspended_getter, NULL, NULL, NULL},
     {0, 0, 0, 0, 0}
 };
 

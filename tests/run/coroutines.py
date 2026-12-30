@@ -1,6 +1,6 @@
 # cython: language_level=3
 # mode: run
-# tag: pep492, pure3.5, gh1462, async, await
+# tag: pep492, pure3.5, gh1462, async, await, gh7448
 
 import cython
 
@@ -36,6 +36,69 @@ async def test_coroutine_frame(awaitable):
     """
     b = await awaitable
     return b
+
+
+@skip_in_limited_api
+def test_inspect_states():
+    """
+    >>> test_inspect_states()
+    """
+    import inspect
+    import sys
+
+    if sys.version_info < (3, 11):
+        return
+
+    def gen():
+        yield
+        assert not g.gi_suspended
+        yield inspect.getgeneratorstate(g)
+
+    g = gen()
+    assert inspect.getgeneratorstate(g) == inspect.GEN_CREATED
+    next(g)
+    assert inspect.getgeneratorstate(g) == inspect.GEN_SUSPENDED
+    assert next(g) == inspect.GEN_RUNNING
+    g.close()
+    assert inspect.getgeneratorstate(g) == inspect.GEN_CLOSED
+
+    class Pause:
+        def __await__(self):
+            yield
+
+    async def coro():
+        await Pause()
+        assert not c.cr_suspended
+        assert inspect.getcoroutinestate(c) == inspect.CORO_RUNNING
+        await Pause()
+
+    c = coro()
+    assert inspect.getcoroutinestate(c) == inspect.CORO_CREATED
+    c.send(None)
+    assert inspect.getcoroutinestate(c) == inspect.CORO_SUSPENDED
+    c.send(None)
+    c.close()
+    assert inspect.getcoroutinestate(c) == inspect.CORO_CLOSED
+
+    if hasattr(inspect, 'getasyncgenstate'):
+        import asyncio
+
+        async def agen():
+            yield
+            assert not ag.ag_suspended
+            yield inspect.getasyncgenstate(ag)
+
+        async def run():
+            assert ag.ag_frame.f_code is ag.ag_code
+            assert inspect.getasyncgenstate(ag) == inspect.AGEN_CREATED
+            await ag.__anext__()
+            assert inspect.getasyncgenstate(ag) == inspect.AGEN_SUSPENDED
+            assert await ag.__anext__() == inspect.AGEN_RUNNING
+            await ag.aclose()
+            assert inspect.getasyncgenstate(ag) == inspect.AGEN_CLOSED
+
+        ag = agen()
+        asyncio.run(run())
 
 
 # gh1462: Using decorators on coroutines.
