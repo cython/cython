@@ -52,3 +52,6 @@ embed_modules
 # safe but not identical: see the comment in cpyext's tp_new_wrapper().
 run.tp_new
 run.cdef_multiple_inheritance_errors
+
+# Explicit CPython module finalization callbacks.
+run.external_base_cleanup
