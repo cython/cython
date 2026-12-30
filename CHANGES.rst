@@ -2,7 +2,181 @@
 Cython Changelog
 ================
 
-3.3.1 (2026-10-??)
+3.4.0a0 (2027-??-??)
+====================
+
+Features added
+--------------
+
+* ``str()`` and ``bytes()`` now always return the exact type instead of a subtype.
+  This follows a change in CPython 3.16.
+  See https://github.com/python/cpython/pull/112583
+  (Github issue :issue:`8222`)
+
+* The return type of the builtin functions ``dir()``, ``reversed()`` and ``zip()`` is inferred.
+  (Github issues :issue:`7995`, :issue:`8233`, :issue:`8234`)
+
+* Some previously unsupported unpacking cases in assignments were implemented.
+  Patch by Enrico Lockner.  (Github issue :issue:`8105`)
+
+* Docstrings are now dedented, following Python 3.13+.
+  Patch by Won-Kyu Park.  (Github issue :issue:`8075`)
+
+* Runtime conversion of a read-only memoryview to a writable memoryview is now detected
+  and raises an exception.
+  (Github issue :issue:`8073`)
+
+* Some internal improvements were made for PyPy 3.12.
+  Patch by Matti Picus.  (Github issue :issue:`8194`)
+
+* ``.startswith()`` and ``.endswith()`` on str/bytes use slightly more efficient code for common cases.
+  (Github issue :issue:`8215`)
+
+Bugs fixed
+----------
+
+* Returning the declared exception value without actually raising an exception
+  now raises an exception instead of crashing.
+  Patch by Vladimir Saraikin.  (Github issue :issue:`7857`)
+
+* ``None`` default values passed into optimised string methods (as start/end position)
+  were mishandled and let the call fail.
+  (Github issue :issue:`8098`)
+
+* Type references in internal freelists were not considered for garbage collection.
+  (Github issue :issue:`8096`)
+
+* Iteration over literal sequences of mixed item types, e.g. ``(123, 123.45)`` or
+  ``[True, 2]``, could change the type or value of the loop variable, e.g.
+  ``123`` -> ``123.0`` or ``True`` -> ``1``.
+  (Github issue :issue:`8103`)
+
+* Iteration over literal sequences of one-character byte strings, e.g. ``[b'a', b'b']``,
+  could yield integers instead of bytes objects as loop variable values.
+  (Github issue :issue:`8103`)
+
+* ``min()`` and ``max()`` could evaluate non-trivial arguments out of order.
+  Patch by Sungmin Park.  (Github issue :issue:`8149`)
+
+* Private property names (``property __name:``) were not mangled in extension types.
+  Patch by vinilpolepalli.  (Github issue :issue:`5674`)
+
+* With `CYTHON_USE_MODULE_STATE=1`, a C function called from `nogil` without an optional argument
+  could crash when its default was an enum member or a Cython-defined numeric const global.
+  Patch by demrom.  (Github issue :issue:`8082`)
+
+* ``libcpp.string`` not longer requires the C++17 ``string_view`` header.
+  (Github issue :issue:`8126`)
+
+* A C compiler "undefined behaviour" warning about ``const`` usage in the memoryview code was resolved.
+  Patch by Mike Kruskal.  (Github issue :issue:`8217`)
+
+* Converting a Python integer to an unscoped C++ enum could generate an invalid C++ cast
+  when ``-1`` is not part of the enum values.
+  (Github issue :issue:`8260`)
+
+* Memoryviews incorrectly rejected some item type variants with nested structs.
+  Patch by haighcam.  (Github issue :issue:`7968`)
+
+* Memoryviews did not report their full buffer size to Python's ``sys.getsizeof()``.
+  Patch by 0z5a.  (Github issue :issue:`7073`)
+
+* ``pass`` statements were rejected in a few valid places.
+  (Github issue :issue:`8038`)
+
+* Misspelled ctypedefs of function pointers could crash Cython instead of reporting an error.
+  Patch by mayoka0.  (Github issue :issue:`3498`)
+
+* Some concurrency and cleanup issues were resolved for the compilation cache.
+  Patch by Vyas Ramasubramani.  (Github issue :issue:`8108`)
+
+* Enabling the Cython cache could prevent the depfile from being written.
+  Patch by Vyas Ramasubramani.  (Github issue :issue:`8155`)
+
+* Dependency search wasted time uselessly traversing namespace package candidates.
+  Patch by Vyas Ramasubramani.  (Github issue :issue:`8161`)
+
+* Signed integers passed into `cython -E` variables could be misparsed as floats.
+  Patch by Basil Aji.  (Github issue :issue:`8258`)
+
+Other changes
+-------------
+
+
+3.3.3 (202?-??-??)
+==================
+
+* Directly unpacking a sliced container with non-constant start index could crash Cython.
+  Patch by Sungmin Park.  (Github issue :issue:`8122`)
+
+* After invalid numeric C operations, type inference could crash the compiler.
+  Patch by Syogo-Suganoya.  (Github issue :issue:`6724`)
+
+* Using generator expressions in ``cpdef`` functions could crash Cython instead of reporting an error.
+  Patch by jay23606.  (Github issue :issue:`7196`)
+
+* Leaving a critical section or lock context manager with ``break``, ``continue`` or ``return``
+  could leak the arguments passed into the context manager.
+  Patch by Pierre-Yves Le Borgne.  (Github issue :issue:`8156`)
+
+* For large index numbers, implementing ``__getitem__``, ``__setitem__`` or ``__delitem__``
+  could pass them though ``Py_ssize_t`` even though the declared argument type would have accepted them.
+  (Github issue :issue:`8211`)
+
+* Converting a Python integer to an unscoped C++ enum could generate an invalid C++ cast
+  when ``-1`` is not part of the enum values.
+  (Github issue :issue:`8260`)
+
+* ``cython.typeof(cython.cast(…))`` failed to report the correct type from the cast.
+  Patch by vinilpolepalli.  (Github issue :issue:`7366`)
+
+* ``__weakrefoffset__`` was ignored for Cython functions in non-vectorcall Limited API versions.
+  (Github issue :issue:`8204`)
+
+
+3.3.2 (2026-11-25)
+==================
+
+Bugs fixed
+----------
+
+* Since Cython 3.3.0, parallel code following a ``prange()`` for-loop could start executing
+  before all loop iterations had finished.
+  Patch by Arthur Lacote.  (Github issue :issue:`8120`)
+
+* A race condition in the auto-pickle code was fixed for freethreading builds.
+  (Github issue :issue:`8107`)
+
+* ``None`` default values passed into optimised string methods (as start/end position)
+  were mishandled and let the call fail.
+  (Github issue :issue:`8098`)
+
+* Decoding bytes literals in place crashed Cython.
+  Patch by 0z5a.  (Github issue :issue:`8134`)
+
+* ``cython.collection_type()`` did not work in PyPy.
+  (Github issue :issue:`8133`)
+
+* Warnings about "implicit ``__init__.py`` creation" in Bazel builds were resolved.
+  Patch by David Sanderson.  (Github issue :issue:`8132`)
+
+* ``Errors.close_listing_file()`` failed to clear the echo file reference,
+  allowing later writes to closed files.
+  Patch by Lumír Balhar.  (Github issue :issue:`8128`)
+
+Other changes
+-------------
+
+* Limited API builds now explicitly use the ``Py_IncRef()`` / ``Py_DecRef()`` functions
+  instead of the respective macros to make it safer to use modules built for old Limited API
+  versions in CPython 3.14 and later.
+  (Github issue :issue:`8125`)
+
+* Cythonizing under GraalPython now avoids parallel jobs by default to limit the memory usage.
+  Patch by Michael Šimáček.  (Github issue :issue:`8143`)
+
+
+3.3.1 (2026-11-01)
 ==================
 
 Most of the bugs fixed in this release were regressions in 3.3.0.
@@ -72,6 +246,9 @@ Bugs fixed
 
 * Exporting fused functions generated invalid C code in API header files.
   Patch by Ardi Loot.  (Github issue :issue:`7972`)
+
+* With ``CYTHON_USE_MODULE_STATE=1``, using a memoryview typed argument with default generated incorrect C code.
+  Patch by demrom.  (Github issue :issue:`7981`)
 
 * Non-trivially generated keyword arguments (e.g. ``**{dict}``) could fail to compile.
   (Github issue :issue:`7921`)
@@ -144,6 +321,9 @@ Bugs fixed
 * A C compiler warning in MSVC was resolved.
   (Github issue :issue:`7911`)
 
+* A C compiler warning for an unused variable was resolved.
+  Patch by WyattBlue.  (Github issue :issue:`8087`)
+
 * PyPy now uses type specs by default.
   Patch by Matti Picus.  (Github issue :issue:`7947`)
 
@@ -162,8 +342,11 @@ Bugs fixed
 * Copying the ``Shadow.py`` module into user packages could fail due to internal re-imports.
   Patch by Vincent Fazio.  (Github issue :issue:`7999`)
 
-* Concurrently creating the Cython file cache directory could fail.
-  Patch by Lawrence Mitchell.  (Github issue :issue:`7985`)
+* Several issues were resolved when using the Cython file cache directory in concurrent processes.
+  The cache is also more effective now because it previously deleted the most recent instead of
+  the oldest file on cleanup.
+  Patches by Lawrence Mitchell and Samuel Hills.
+  (Github issues :issue:`7983`, :issue:`7985`, :issue:`8090`)
 
 * The Cython file cache key didn't take the compiler directives into account.
   Patch by Robert Dazi.  (Github issue :issue:`7532`)
@@ -173,6 +356,17 @@ Bugs fixed
 
 * Enabling annotated HTML file generation together with the shared module could fail to compile.
   (Github issue :issue:`7910`)
+
+Other changes
+-------------
+
+* Generating a shared utility module no longer embeds its destination directory
+  in the generated C code, making the output reproducible across build directories.
+  It is now recommended to pass the ``--module-name`` option to ``cython generate-shared``
+  to provide the fully qualified module name explicitly.  This option was ignored
+  for the shared module in earlier versions of Cython.
+  This is a follow-up fix to the one in 3.3.0, for ``generate-shared /path/to/_{sharedname}.c``.
+  Patch by Ralf Gommers.  (Github issue :issue:`7723`)
 
 
 3.3.0 (2026-08-22)

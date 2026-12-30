@@ -526,38 +526,74 @@ def print_bytes(s, header_text=None, end=b'\n', file=sys.stdout, flush=True):
         out.flush()
 
 
+@cython.cclass
 class OrderedSet:
-    def __init__(self, elements=()):
-        self._list = []
-        self._set = set()
-        self.update(elements)
+    """
+    Simple ordered set based on an ordered Python dict.
+    """
+    _keys: dict
 
-    def __iter__(self):
-        return iter(self._list)
+    def __init__(self, elements=None):
+        self._keys = dict.fromkeys(elements) if elements is not None else {}
 
-    def update(self, elements):
-        for e in elements:
-            self.add(e)
+    def __repr__(self):
+        return f"{{{', '.join(map(repr, self._keys))}}}"
 
-    def add(self, e):
-        if e not in self._set:
-            self._list.append(e)
-            self._set.add(e)
+    def __reduce__(self):
+        # Needed for deep-copying the control flow state of syntax tree nodes,
+        # since Cython compiles itself with auto_pickle=False.
+        return OrderedSet, (list(self._keys),)
+
+    def add(self, key):
+        self._keys[key] = None
+
+    def discard(self, key):
+        self._keys.pop(key, None)
+
+    def update(self, keys):
+        set_keys = self._keys
+        for key in keys:
+            set_keys[key] = None
+
+    def difference_update(self, keys):
+        set_keys: dict = self._keys
+        # We expect len(keys) < len(set_keys).
+        for key in keys:
+            set_keys.pop(key, None)
+
+    def __isub__(self, keys):
+        set_keys: dict = self._keys
+        # We expect len(keys) < len(set_keys).
+        for key in keys:
+            set_keys.pop(key, None)
+        return self
+
+    def __sub__(self, keys):
+        if isinstance(keys, (set, frozenset)):
+            pass
+        elif isinstance(keys, OrderedSet):
+            keys = cython.cast(OrderedSet, keys)._keys
+        else:
+            keys = frozenset(keys)
+        return OrderedSet(key for key in self._keys if key not in keys)
+
+    def __contains__(self, key):
+        return key in self._keys
+
+    def __len__(self):
+        return len(self._keys)
 
     def __bool__(self):
-        return bool(self._set)
+        return bool(self._keys)
 
-    __nonzero__ = __bool__
+    def __iter__(self):
+        return iter(self._keys)
 
 
 def set_dedup(it):
-    """Deduplicate the items in an iterable using a set.
+    """Deduplicate the items in an iterable using an ordered dict.
     """
-    seen = set()
-    for item in it:
-        if item not in seen:
-            seen.add(item)
-            yield item
+    return dict.fromkeys(it)
 
 
 # Class decorator that adds a metaclass and recreates the class with it.

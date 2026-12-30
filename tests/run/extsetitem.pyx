@@ -8,6 +8,7 @@ import sys
 
 from cpython.object cimport Py_TYPE
 from cpython.type cimport PyType_GetSlot, Py_mp_ass_subscript, Py_sq_ass_item
+from libc.limits cimport UINT_MAX
 
 IS_CPYTHON = sys.implementation.name == 'cpython'
 
@@ -169,6 +170,7 @@ class SetItemExtCollectionTypeMappingObj:
         print(i, x)
 
 
+@cython.collection_type('sequence')
 @cython.cclass
 class SetItemExtSequenceSmallInt:
     """
@@ -179,7 +181,7 @@ class SetItemExtSequenceSmallInt:
     Traceback (most recent call last):
     NotImplementedError: Subscript deletion not supported by extsetitem.SetItemExtSequenceSmallInt
 
-    >>> implements_slot(s, 'mp_ass_subscript')
+    >>> slot_is_empty(s, 'mp_ass_subscript')
     True
     >>> implements_slot(s, 'sq_ass_item')
     True
@@ -188,6 +190,46 @@ class SetItemExtSequenceSmallInt:
         print(i, x)
 
 
+@cython.cclass
+class SetItemExtSequenceBigInt:
+    """
+    >>> s = SetItemExtSequenceBigInt()
+    >>> l = [None]
+    >>> s[2] = l
+    >>> l[0]
+    2
+    >>> s[sys.maxsize+10] = l
+    >>> l[0] == (sys.maxsize+10)
+    True
+    >>> del s[2]
+    Traceback (most recent call last):
+    NotImplementedError: Subscript deletion not supported by extsetitem.SetItemExtSequenceBigInt
+
+    >>> implements_slot(s, 'mp_ass_subscript')
+    True
+    >>> implements_slot(s, 'sq_ass_item')
+    True
+    """
+    def __setitem__(self, i: cython.size_t, x):
+        x[0] = i
+
+
+@cython.cclass
+class SetItemExtInt:
+    """
+    >>> s = SetItemExtInt()
+    >>> s[s.max_uint()] = 1  # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+        ...
+    OverflowError: value too large to convert to int
+    """
+    @staticmethod
+    def max_uint():
+        return UINT_MAX
+
+    def __setitem__(self, i: cython.int, v):
+        print(i, v)
+
 _WARNINGS = """
-187:26: Smaller index type 'int' than 'Py_ssize_t' may get truncated in sequence protocol
+189:26: Smaller index type 'int' than 'Py_ssize_t' may get truncated in sequence protocol
 """

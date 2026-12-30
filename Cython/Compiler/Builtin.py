@@ -126,7 +126,7 @@ class BuiltinProperty:
 
 ### Special builtin implementations generated at runtime.
 
-def _generate_divmod_function(scope, argument_types):
+def _generate_divmod_function(scope, argument_types: list):
     if len(argument_types) != 2:
         return None
     type_op1, type_op2 = argument_types
@@ -249,7 +249,7 @@ builtin_function_table = [
     #('compile',   "",     "",      ""), # PyObject* Py_CompileString(    char *str, char *filename, int start)
     BuiltinFunction('delattr',    "OO",   "r",     "__Pyx_PyObject_DelAttr",
                     utility_code=UtilityCode.load("PyObjectDelAttr", "ObjectHandling.c")),
-    BuiltinFunction('dir',        "O",    "O",     "PyObject_Dir"),
+    BuiltinFunction('dir',        "O",    "O",     "PyObject_Dir", builtin_return_type='list'),
     BuiltinFunction('divmod',     "OO",   "O",     "PyNumber_Divmod",
                     specialiser=_generate_divmod_function),
     #('enumerate', "",     "",      ""),
@@ -355,6 +355,8 @@ hidden_builtin_types = [
     'dict_keys',
     'dict_values',
     'dict_items',
+    'zip',
+    'reversed'
 ]
 
 builtin_types_table = [
@@ -368,6 +370,8 @@ builtin_types_table = [
     ("dict_keys", "&PyDictKeys_Type", []),
     ("dict_values", "&PyDictValues_Type", []),
     ("dict_items", "&PyDictItems_Type", []),
+    ("zip", "&PyZip_Type", []),
+    ("reversed", "&PyReversed_Type", []),
 
     ("complex", "&PyComplex_Type", [BuiltinAttribute('cval', field_type_name = 'Py_complex'),
                                     BuiltinAttribute('real', 'cval.real', field_type = PyrexTypes.c_double_type),
@@ -747,6 +751,31 @@ def find_return_type_of_builtin_method(pos, env, builtin_type, method_name, args
             return return_type, False
     return PyrexTypes.py_object_type, True
 
+def _infer_iterator_item_type(iterable_type):
+    if iterable_type.supports_container_type:
+        return iterable_type.infer_iterator_type()
+    elif iterable_type.is_pystr_type:
+        return PyrexTypes.c_py_ucs4_type
+    elif iterable_type.is_pybytes_type:
+        return PyrexTypes.c_uchar_type
+    else:
+        return PyrexTypes.py_object_type
+
+def find_return_type_of_builtin_function(pos, env, argument_types, function_name) -> PyrexTypes.PyrexType:
+    if function_name == 'zip':
+        zipped_element_types = [
+            _infer_iterator_item_type(arg_t)
+            for arg_t in argument_types
+        ]
+        item_type = tuple_type.specialize_here(pos, env, zipped_element_types)
+        zip_type = builtin_types[function_name]
+        return zip_type.specialize_here(pos, env, [item_type])
+    if function_name == 'reversed':
+        arg_t = argument_types[0]
+        item_type = _infer_iterator_item_type(arg_t)
+        reversed_type = builtin_types[function_name]
+        return reversed_type.specialize_here(pos, env, [item_type])
+    return PyrexTypes.py_object_type
 
 unsafe_compile_time_methods = {
     # We name here only unsafe and non-portable methods if:

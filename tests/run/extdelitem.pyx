@@ -8,6 +8,7 @@ import sys
 
 from cpython.object cimport Py_TYPE
 from cpython.type cimport PyType_GetSlot, Py_mp_ass_subscript, Py_sq_ass_item
+from libc.limits cimport UINT_MAX
 
 IS_CPYTHON = sys.implementation.name == 'cpython'
 
@@ -169,6 +170,7 @@ class DelItemExtCollectionTypeMppingObj:
         print(i)
 
 
+@cython.collection_type('sequence')
 @cython.cclass
 class DelItemExtSequenceSmallInt:
     """
@@ -179,7 +181,7 @@ class DelItemExtSequenceSmallInt:
     >>> del s[2]
     2
 
-    >>> implements_slot(s, 'mp_ass_subscript')
+    >>> slot_is_empty(s, 'mp_ass_subscript')
     True
     >>> implements_slot(s, 'sq_ass_item')
     True
@@ -188,6 +190,53 @@ class DelItemExtSequenceSmallInt:
         print(i)
 
 
+@cython.cclass
+class DelItemExtSequenceBigInt:
+    """
+    >>> s = DelItemExtSequenceBigInt()
+    >>> s[2] = 4
+    Traceback (most recent call last):
+    NotImplementedError: Subscript assignment not supported by extdelitem.DelItemExtSequenceBigInt
+    >>> del s[2]
+    >>> s.deleted
+    2
+    >>> del s[sys.maxsize+10]
+    >>> s.deleted == sys.maxsize+10
+    True
+
+    >>> implements_slot(s, 'mp_ass_subscript')
+    True
+    >>> implements_slot(s, 'sq_ass_item')
+    True
+    """
+
+    _deleted: object
+
+    @property
+    def deleted(self):
+        return self._deleted
+
+    def __delitem__(self, i: cython.size_t):
+        self._deleted = i
+
+
+@cython.cclass
+class DelItemExtInt:
+    """
+    >>> s = DelItemExtInt()
+    >>> del s[s.max_uint()]  # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+        ...
+    OverflowError: value too large to convert to int
+    """
+    @staticmethod
+    def max_uint():
+        return UINT_MAX
+
+    def __delitem__(self, i: cython.int):
+        print(i)
+
+
 _WARNINGS = """
-187:26: Smaller index type 'int' than 'Py_ssize_t' may get truncated in sequence protocol
+189:26: Smaller index type 'int' than 'Py_ssize_t' may get truncated in sequence protocol
 """

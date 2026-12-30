@@ -27,7 +27,7 @@ cdef class ScopeTrackingTransform(CythonTransform):
     cdef _visit_scope(self, node, scope_type: str)
 
 cdef class EnvTransform(CythonTransform):
-    cdef public list env_stack
+    cdef public list[tuple] env_stack
 
 cdef class MethodDispatcherTransform(EnvTransform):
     @cython.final
