@@ -129,10 +129,13 @@ def replace_suffix(path, newsuf):
 
 
 def open_new_file(path):
-    if os.path.exists(path):
-        # Make sure to create a new file here so we can
-        # safely hard link the output files.
+    # Make sure to create a new file here so we can
+    # safely hard link the output files.
+    try:
         os.unlink(path)
+    except FileNotFoundError:
+        # Another process that writes the same file may have just deleted it.
+        pass
 
     # We only write pure ASCII code strings, but need to write file paths in position comments.
     # Those are encoded in UTF-8 so that tools can parse them out again.

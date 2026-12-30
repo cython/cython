@@ -14,11 +14,13 @@ cython.declare(Naming=object, Options=object, PyrexTypes=object, TypeSlots=objec
 )
 
 from collections import defaultdict
+import filecmp
 import itertools
 import json
 import operator
 import os
 import re
+import secrets
 import sys
 from typing import Sequence, Optional
 
@@ -674,11 +676,26 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
 
         self.generate_module_state_end(env, modules, globalstate)
 
-        f = open_new_file(result.c_file)
+        # Other processes may write the same C file at the same time, e.g. when they import the same
+        # module with pyximport.  Write it under a name of its own and then replace the file in one step,
+        # so that C compilers never read a partially written file.
+        tmp_c_file = f"{result.c_file}.{secrets.token_hex(4)}.tmp"
         try:
-            rootwriter.copyto(f)
+            with open_new_file(tmp_c_file) as f:
+                rootwriter.copyto(f)
+            try:
+                os.replace(tmp_c_file, result.c_file)
+            except PermissionError:
+                # Windows cannot replace a file that another process has open.  That is fine if that
+                # process has generated the same code.  Otherwise, delete and rewrite the file instead.
+                if not (os.path.isfile(result.c_file) and filecmp.cmp(tmp_c_file, result.c_file, shallow=False)):
+                    with open_new_file(result.c_file) as f:
+                        rootwriter.copyto(f)
         finally:
-            f.close()
+            try:
+                os.unlink(tmp_c_file)
+            except OSError:
+                pass
         result.c_file_generated = 1
         if options.gdb_debug:
             self._serialize_lineno_map(env, rootwriter)

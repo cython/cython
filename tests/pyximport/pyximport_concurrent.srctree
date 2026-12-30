@@ -1,0 +1,144 @@
+PYTHON -c "import concurrent_import; concurrent_import.test_concurrent_builds()"
+PYTHON -c "import concurrent_import; concurrent_import.test_up_to_date()"
+PYTHON -c "import concurrent_import; concurrent_import.test_rebuild()"
+PYTHON -c "import concurrent_import; concurrent_import.test_inplace()"
+PYTHON -c "import concurrent_import; concurrent_import.test_replace_file_across_file_systems()"
+
+######## concurrent_import.py ########
+
+import errno
+import functools
+import importlib.machinery
+import multiprocessing
+import os
+import tempfile
+import time
+from unittest import mock
+
+BUILD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "TEST_TMP")
+
+
+def import_mymodule():
+    import pyximport
+    pyximport.install(build_dir=BUILD_DIR, language_level=3)
+    import mymodule
+    return mymodule
+
+
+def import_together(barrier):
+    import Cython.Build.Dependencies as Dependencies
+    cythonize = Dependencies.cythonize
+
+    def cythonize_together(*args, **kwargs):
+        # Wait until all processes are about to build the module.
+        barrier.wait(60)
+        return cythonize(*args, **kwargs)
+
+    with mock.patch.object(Dependencies, 'cythonize', cythonize_together):
+        mymodule = import_mymodule()
+    assert mymodule.f(20) == 42, mymodule.f(20)
+
+
+def test_concurrent_builds():
+    # Processes that build the same module in the same directory must not get in each other's way.
+    context = multiprocessing.get_context('spawn')
+    barrier = context.Barrier(4)
+    processes = [context.Process(target=import_together, args=(barrier,)) for _ in range(barrier.parties)]
+    for process in processes:
+        process.start()
+    try:
+        for process in processes:
+            process.join(120)
+    finally:
+        for process in processes:
+            if process.is_alive():
+                process.kill()
+                process.join()
+    assert [process.exitcode for process in processes] == [0] * barrier.parties, [p.exitcode for p in processes]
+
+
+def find_module_file(name):
+    for dirpath, _, filenames in os.walk(BUILD_DIR):
+        for filename in filenames:
+            if filename.startswith(name + ".") and filename.endswith(tuple(importlib.machinery.EXTENSION_SUFFIXES)):
+                return os.path.join(dirpath, filename)
+
+
+def test_up_to_date():
+    module_file = find_module_file("mymodule")
+    before = os.stat(module_file)
+    mymodule = import_mymodule()
+    assert mymodule.f(20) == 42, mymodule.f(20)
+    assert os.path.samefile(mymodule.__file__, module_file), (mymodule.__file__, module_file)
+    after = os.stat(module_file)
+    assert (after.st_ino, after.st_mtime_ns) == (before.st_ino, before.st_mtime_ns), "module was rebuilt"
+
+
+def test_rebuild():
+    with open("mymodule.pyx", "w") as f:
+        f.write("def f(int x):\n    return 2 * x + 3\n")
+    # Make sure that the source is newer than the module, also with a coarse file system time resolution.
+    later = time.time() + 10
+    os.utime("mymodule.pyx", (later, later))
+    mymodule = import_mymodule()
+    assert mymodule.f(20) == 43, mymodule.f(20)
+
+
+def test_inplace():
+    import pyximport
+    pyximport.install(build_dir=BUILD_DIR, inplace=True, language_level=3)
+    import inplace_module
+    assert inplace_module.g(20) == 22, inplace_module.g(20)
+    module_dir = os.path.dirname(os.path.abspath(inplace_module.__file__))
+    assert module_dir == os.path.dirname(os.path.abspath(__file__)), inplace_module.__file__
+    assert not [name for name in os.listdir(module_dir) if name.endswith(".tmp")], os.listdir(module_dir)
+
+
+def test_replace_file_across_file_systems():
+    # With inplace=True, the module may have to move from the build directory to another file system.
+    from pyximport.pyxbuild import _replace_file
+    os_replace = os.replace
+
+    def replace(src, dst, target_in_use=False):
+        if os.path.basename(os.path.dirname(src)) == "build":
+            raise OSError(errno.EXDEV, os.strerror(errno.EXDEV), src, None, dst)
+        if target_in_use:
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), dst)
+        return os_replace(src, dst)
+
+    def read(path):
+        with open(path) as f:
+            return f.read()
+
+    with tempfile.TemporaryDirectory(dir=".") as temp_dir:
+        for name in ("build", "lib"):
+            os.mkdir(os.path.join(temp_dir, name))
+            with open(os.path.join(temp_dir, name, "module.so"), "w") as f:
+                f.write(name)
+        source, target = os.path.join(temp_dir, "build", "module.so"), os.path.join(temp_dir, "lib", "module.so")
+
+        with mock.patch.object(os, "replace", side_effect=functools.partial(replace, target_in_use=True)):
+            try:
+                _replace_file(source, target)
+            except PermissionError:
+                pass
+            else:
+                assert False, "PermissionError not raised"
+        assert os.listdir(os.path.dirname(target)) == ["module.so"], os.listdir(os.path.dirname(target))
+        assert read(target) == "lib", read(target)
+
+        with mock.patch.object(os, "replace", side_effect=replace):
+            _replace_file(source, target)
+        assert os.listdir(os.path.dirname(target)) == ["module.so"], os.listdir(os.path.dirname(target))
+        assert read(target) == "build", read(target)
+
+
+######## mymodule.pyx ########
+
+def f(int x):
+    return 2 * x + 2
+
+######## inplace_module.pyx ########
+
+def g(int x):
+    return x + 2
