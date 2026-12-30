@@ -57,6 +57,15 @@ def test_cast(x):
     return n
 
 
+@cython.locals(x=cython.double)
+def test_typeof_cast(x):
+    """
+    >>> test_typeof_cast(1.5)
+    'int'
+    """
+    return cython.typeof(cython.cast(cython.int, x))
+
+
 @cython.locals(x=cython.int, y=cython.p_int)
 def test_address(x):
     """

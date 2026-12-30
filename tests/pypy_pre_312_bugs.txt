@@ -1,0 +1,85 @@
+# Tests that only need to be skipped on PyPy < 3.12.  They were all
+# previously listed in pypy_bugs.txt / pypy_crash_bugs.txt /
+# pypy_implementation_detail_bugs.txt; drop this file once the oldest
+# supported PyPy is 3.12.
+#
+# Most of them now pass, as verified on PyPy 8.1.1-alpha0 (pypy3.12).
+# The rest are tests that VER_DEP_MODULES in runtests.py already excludes
+# on every Python >= 3.12, so the PyPy-specific entry is only needed below
+# that version.
+
+# buffer access / old buffer protocol
+bufaccess
+
+# multiphase import support
+run.unicode_imports
+run.combined_modules
+
+# cpyext gaps that have since been filled
+run.test_fstring
+run.test_exceptions
+run.str_subclass_kwargs
+compile.min_async
+run.builtin_abs
+run.final_cdef_class
+run.reimport_from_package
+run.reimport_failure
+TestCyCache
+
+# coroutines: _PyErr_StackItem in PyGenObject / PyAsyncGenObject / PyCoroObject,
+# which is needed to support yields from an exception handler
+run.test_asyncgen
+run.test_coroutines_pep492
+run.asyncio_generators
+run.py35_pep492_interop
+
+# the sequence and mapping type flags
+run[.]collection_flags
+
+# datetime in cpyext
+run.datetime_pxd
+run.datetime_cimport
+run.datetime_members
+
+# excluded on Python >= 3.12 by VER_DEP_MODULES anyway, but broken for an
+# unrelated reason on older PyPy: these don't exist in cpyext
+compile.pylong
+run.longintrepr
+
+# relies on deprecated unicode APIs that were removed in Python 3.12
+# exposing the underlying unicode buffer in PyPy is not thread-safe
+run.py_unicode_strings
+
+# fixed by interp-level changes that only exist in PyPy 3.12
+run.__debug__
+run.test_dictviews
+run.special_method_docstrings
+pep442_tp_finalize
+run.ext_auto_richcmp
+run.__getattribute__
+run.__getattribute_subclasses__
+
+# Crashed or hung PyPy < 3.12; all fixed in PyPy 3.12 and verified passing
+# there. Reproducers live in the PyPy tree under pypy/module/cpyext/test/.
+#
+# segfault: Cython's METH_FASTCALL probe does PyCFunction_GET_FLAGS(getattr),
+# and the macro reads m_ml->ml_flags inline, but PyPy's interp-level builtins
+# had no PyCFunctionObject struct behind their PyObject_HEAD.
+run.fastcall
+#
+# segfault: count_memoryviews() walks gc.get_objects(), which contains the
+# getset descriptors of `getset_descriptor` itself. Those were never bound to
+# a class, so handing one to C reached getsetdescr_attach() with no w_userdata.
+memoryview_in_subclasses
+#
+# Livelock, not a deadlock: a compiled `while not done.is_set():` loop never
+# yielded the GIL, so the thread it waited on never ran to set the flag. Not
+# Cython-specific -- a plain C loop calling PyObject_CallMethod starved too.
+generator_thread_safety
+threadsafe_generated
+#
+# A memoryview that Cython creates behind a typed memoryview slice is released
+# as soon as the last slice goes away, as long as it never reached Python
+# code. That needs tp_dealloc to run when the C-level refcount drops to zero.
+memoryview.memoryview$
+memslice

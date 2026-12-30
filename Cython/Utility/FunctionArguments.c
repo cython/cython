@@ -872,7 +872,7 @@ static int __Pyx_MergeKeywords_any(PyObject *kwdict, PyObject *source_mapping) {
         if (unlikely(result < 0)) goto bad;
         if (!result) break;
 
-    #if PY_VERSION_HEX >= 0x030d0000 && !CYTHON_COMPILING_IN_LIMITED_API
+    #if __PYX_LIMITED_VERSION_HEX >= 0x030F0000 || (!CYTHON_COMPILING_IN_LIMITED_API && PY_VERSION_HEX >= 0x030d00A4)
         {
             int inserted = PyDict_SetDefaultRef(kwdict, key, value, NULL);
             if (unlikely(inserted != 0)) {

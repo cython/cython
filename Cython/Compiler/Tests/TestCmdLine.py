@@ -416,6 +416,19 @@ class CmdLineParserTest(TimedTest):
         self.check_default_global_options()
         self.check_default_options(options, ['compile_time_env'])
 
+    def test_compile_time_env_signed_int(self):
+        options, source = parse_command_line([
+               '-E', 'OFFSET=-1,STEP=+2,RATIO=-1.5',
+               'source.pyx'
+        ])
+        self.assertEqual(options.compile_time_env['OFFSET'], -1)
+        self.assertIs(type(options.compile_time_env['OFFSET']), int)
+        self.assertEqual(options.compile_time_env['STEP'], 2)
+        self.assertIs(type(options.compile_time_env['STEP']), int)
+        self.assertEqual(options.compile_time_env['RATIO'], -1.5)
+        self.check_default_global_options()
+        self.check_default_options(options, ['compile_time_env'])
+
     def test_option_first(self):
         options, sources = parse_command_line(['-V', 'file.pyx'])
         self.assertEqual(sources, ['file.pyx'])

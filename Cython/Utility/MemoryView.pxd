@@ -50,7 +50,7 @@ cdef class array:
     cdef get_memview(self)
 
 @cname("__pyx_array_new")
-cdef array array_cwrapper(tuple shape, Py_ssize_t itemsize, char *format, const char *c_mode, char *buf)
+cdef array array_cwrapper(tuple shape, Py_ssize_t itemsize, const char *format, const char *c_mode, char *buf)
 
 cdef object generic
 cdef object strided
@@ -97,7 +97,7 @@ cdef int transpose_memslice({{memviewslice_name}} *memslice) except -1 nogil
 @cname('__pyx_memoryview_fromslice')
 cdef memoryview_fromslice({{memviewslice_name}} memviewslice,
                           int ndim,
-                          object (*to_object_func)(char *),
+                          object (*to_object_func)(const char *),
                           to_dtype_func_type to_dtype_func,
                           bint dtype_is_object)
 

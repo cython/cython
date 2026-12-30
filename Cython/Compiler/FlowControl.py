@@ -5,7 +5,7 @@ import cython
 cython.declare(PyrexTypes=object, ExprNodes=object, Nodes=object, Builtin=object,
                Options=object, TreeVisitor=object, CythonTransform=object,
                InternalError=object, error=object, warning=object,
-               fake_rhs_expr=object, TypedExprNode=object)
+               fake_rhs_expr=object, TypedExprNode=object, OrderedSet=object)
 
 from . import Builtin
 from . import ExprNodes
@@ -15,6 +15,7 @@ from . import PyrexTypes
 
 from .Visitor import TreeVisitor, CythonTransform
 from .Errors import error, warning, InternalError
+from ..Utils import OrderedSet
 
 import enum
 
@@ -118,7 +119,7 @@ class ControlFlow:
        entry_point ControlBlock entry point for this graph
        exit_point  ControlBlock normal exit point
        block       ControlBlock current block
-       blocks      set    children nodes
+       blocks      OrderedSet children nodes
        entries     set    tracked entries
        loops       list   stack for loop descriptors
        exceptions  list   stack for exception descriptors
@@ -126,7 +127,7 @@ class ControlFlow:
     """
 
     def __init__(self):
-        self.blocks = set()
+        self.blocks = OrderedSet()  # Used for iteration, ordering matters.
         self.entries = set()
         self.loops = []
         self.exceptions = []
@@ -222,8 +223,8 @@ class ControlFlow:
 
     def normalize(self):
         """Delete unreachable and orphan blocks."""
-        queue = {self.entry_point}
-        visited = set()
+        queue: set[ControlBlock] = {self.entry_point}
+        visited: set[ControlBlock] = set()
         while queue:
             root = queue.pop()
             visited.add(root)
@@ -231,7 +232,7 @@ class ControlFlow:
                 if child not in visited:
                     queue.add(child)
 
-        unreachable: set = self.blocks - visited
+        unreachable = self.blocks - visited
         block: ControlBlock
         for block in unreachable:
             block.detach()
@@ -287,7 +288,7 @@ class ControlFlow:
         self.entry_point.i_output = self.entry_point.i_gen
 
     def map_one(self, istate, entry):
-        ret = set()
+        ret = OrderedSet()
         assmts: AssignmentList = self.assmts[entry]
         if istate & assmts.bit:
             if self.is_statically_assigned(entry):
@@ -352,7 +353,7 @@ class AssignmentType(enum.IntEnum):
 class NameAssignment:
     def __init__(self, lhs, rhs, entry, rhs_scope=None, assignment_type=AssignmentType.Other):
         if lhs.cf_state is None:
-            lhs.cf_state = set()
+            lhs.cf_state = OrderedSet()
         self.lhs = lhs
         self.rhs = rhs
         self.entry = entry
@@ -432,7 +433,7 @@ class Unknown:
 class NameReference:
     def __init__(self, node, entry):
         if node.cf_state is None:
-            node.cf_state = set()
+            node.cf_state = OrderedSet()
         self.node = node
         self.entry = entry
         self.pos = node.pos
@@ -1130,7 +1131,8 @@ class ControlFlowAnalysis(CythonTransform):
                     if function.name == 'reversed' and len(sequence.args) == 1:
                         sequence = sequence.args[0]
                     elif function.name == 'enumerate' and len(sequence.args) == 1:
-                        if target.is_sequence_constructor and len(target.args) == 2:
+                        if (target.is_sequence_constructor and len(target.args) == 2 and
+                                not any(arg.is_starred for arg in target.args)):
                             iterator = sequence.args[0]
                             if iterator.is_name:
                                 iterator_type = iterator.infer_type(env)

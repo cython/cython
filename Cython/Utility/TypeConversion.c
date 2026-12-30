@@ -1345,7 +1345,7 @@ static CYTHON_INLINE {{TYPE}} __Pyx_PySLong_{{FROM_PY_FUNCTION}}(PyObject *x) {
                 long ival = - (long) {{pylong_join(_size, 'digits')}};
                 __PYX_VERIFY_RETURN_INT({{TYPE}}, long, ival)
             } else if ((8 * sizeof({{TYPE}}) - 1 > {{_size}} * PyLong_SHIFT)) {
-                return ({{TYPE}}) ((({{TYPE}}) -1) * {{pylong_join(_size, 'digits', TYPE)}});
+                return ({{TYPE}}) (0 - {{pylong_join(_size, 'digits', TYPE)}});
             }
         } else
         {{endfor}}
@@ -1424,7 +1424,8 @@ static {{TYPE}} __Pyx_LargePyLong_{{FROM_PY_FUNCTION}}(PyObject *x) {
     PyErr_SetString(PyExc_RuntimeError,
                     "_PyLong_AsByteArray() or PyLong_AsNativeBytes() not available, cannot convert large enums");
     val = ({{TYPE}}) -1;
-    // Avoid unused label warning.
+    // Avoid unused variable and label warnings.
+    (void) is_unsigned;
     if ((0)) goto raise_overflow;
 {{else}}
 // Inefficient copy of bit chunks through the C-API.  Probably still better than a "cannot do this" exception.

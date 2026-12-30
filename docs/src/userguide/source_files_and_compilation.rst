@@ -186,7 +186,7 @@ The compilation process now consist of three steps:
 
    .. code-block:: console
 
-       $ cython generate-shared mypkg/shared/_cyutility.c
+       $ cython generate-shared --module-name=mypkg.shared._cyutility mypkg/shared/_cyutility.c
 
 2. Translating all ``.pyx`` files to ``.c`` files with the ``--shared`` argument to provide
    the fully qualified name of the shared module:
@@ -198,6 +198,11 @@ The compilation process now consist of three steps:
 3. Compiling the shared utility module and all other (user defined) extension modules.
    The shared utility module needs to be compiled as regular ``.c`` extension module,
    either by using the C compiler directly, or through setuptools, etc.
+
+While it is not required to pass the ``--module-name`` option, it is recommended because
+the C file path alone may not be enough for Cython to determine the fully qualified module name.
+By default, Cython will not assume that it can detect the package path and will use only the
+plain module name.
 
 .. warning::
 
@@ -563,6 +568,7 @@ The Cython cache is disabled by default but can be enabled by the ``cache`` para
         ext_modules=cythonize(extensions, cache=True)
     )
 
+Cython cache is safe to use from multiple concurrent processes.
 The cached files are searched in the following paths by default in the following order:
 
 1. path specified in the :envvar:`CYTHON_CACHE_DIR` environment variable,
@@ -780,6 +786,22 @@ Cython code.  Here is the list of currently supported directives:
     method implements both the normal and reversed operator.  This used to be
     the default in Cython 0.x and was now replaced by Python semantics, i.e. the
     default in Cython 3.x and later is ``False``.
+
+``auto_pickle`` (True / False), *default=None*
+    Controls whether Cython automatically generates a ``__reduce__()``
+    method for extension types to support pickling.
+
+    - **True**: Requires automatic pickling support. Cython generates a
+      ``__reduce__()`` method when all members are convertible to Python
+      and the class does not define a ``__cinit__()`` method. If these
+      requirements are not met, a compile-time error is raised.
+
+    - **False**: Disables automatic generation of the ``__reduce__()``
+      method.
+
+    By default, automatic pickling is enabled when the requirements are
+    met, without requiring an explicit directive.
+    See :ref:`auto_pickle` for details.
 
 ``profile`` (True / False), *default=False*
     Write hooks for Python profilers into the compiled C code.

@@ -609,9 +609,11 @@ def parse_variable_value(value):
         return False
     elif value == "None":
         return None
-    elif value.isdigit():
-        return int(value)
     else:
+        try:
+            return int(value)
+        except ValueError:
+            pass
         try:
             value = float(value)
         except Exception:

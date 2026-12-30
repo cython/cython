@@ -649,7 +649,7 @@ class Scope:
 
     def declare_type(self, name, type, pos,
             cname = None, visibility = 'private', api = 0, defining = 1,
-            shadow = 0, template = 0):
+            shadow = 0, assign_type_entry=True):
         # Add an entry for a type definition.
         if not cname:
             cname = name
@@ -661,7 +661,7 @@ class Scope:
             self.type_entries.append(entry)
 
         # don't replace an entry that's already set
-        if not template and getattr(type, "entry", None) is None:
+        if assign_type_entry and getattr(type, "entry", None) is None:
             type.entry = entry
 
         # here we would set as_variable to an object representing this type
@@ -2744,6 +2744,7 @@ class CClassScope(ClassScope):
         return entry
 
     def declare_property(self, name, doc, pos, ctype=None, property_scope=None):
+        name = self.mangle_class_private_name(name)
         entry = self.lookup_here(name)
         if entry is None:
             entry = self.declare(name, name, py_object_type if ctype is None else ctype, pos, 'private')
@@ -2985,7 +2986,9 @@ class CppClassScope(Scope):
                                    entry.type.specialize(values),
                                    entry.pos,
                                    entry.cname,
-                                   template=1)
+                                   # Don't leak the entry on the resulting specialised type.
+                                   assign_type_entry=False,
+                                   )
             elif entry.type.is_cfunction:
                 for e in entry.all_alternatives():
                     scope.declare_cfunction(e.name,

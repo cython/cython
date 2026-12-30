@@ -512,3 +512,115 @@ def old_lock_unknown_gil():
     for t in threads:
         t.join()
     return count
+
+
+# The tests below check that "with lock:" keeps the object that contains the lock alive
+# until the lock is released, and releases it then, on every way out of the block.
+# The release log relies on reference counting, so on PyPy and GraalPy they only
+# check that the code runs.
+
+def skip_release_log_on_pypy_and_graalpy(f):
+    import platform
+    if platform.python_implementation() in ("PyPy", "GraalVM"):
+        f.__doc__ = f.__doc__.split(">>> release_log")[0]
+    return f
+
+release_log = []
+
+cdef struct LockRef:
+    int other
+    cython.pymutex *lock
+
+cdef class LoggedRelease:
+    cdef cython.pymutex lock
+    cdef LockRef ref
+
+    def __cinit__(self):
+        self.ref.lock = &self.lock
+
+    def __dealloc__(self):
+        release_log.append("released while locked" if self.lock.locked() else "released")
+
+@skip_release_log_on_pypy_and_graalpy
+def break_from_lock():
+    """
+    >>> break_from_lock()
+    >>> release_log
+    ['released', 'after loop']
+    """
+    release_log.clear()
+    while True:
+        with LoggedRelease().lock:
+            break
+    release_log.append("after loop")
+
+@skip_release_log_on_pypy_and_graalpy
+def return_from_lock():
+    """
+    >>> return_from_lock()
+    >>> release_log
+    ['released']
+    """
+    release_log.clear()
+    with LoggedRelease().lock:
+        return
+
+@skip_release_log_on_pypy_and_graalpy
+def reassign_lock_owner():
+    """
+    >>> reassign_lock_owner()
+    >>> release_log
+    ['released', 'after with']
+    """
+    cdef LoggedRelease owner = LoggedRelease()
+    release_log.clear()
+    with owner.lock:
+        owner = None
+    release_log.append("after with")
+
+@skip_release_log_on_pypy_and_graalpy
+def reassign_lock_owner_through_struct():
+    """
+    >>> reassign_lock_owner_through_struct()
+    >>> release_log
+    ['released', 'after with']
+    """
+    cdef LoggedRelease owner = LoggedRelease()
+    release_log.clear()
+    with owner.ref.lock[0]:
+        owner = None
+    release_log.append("after with")
+
+@skip_release_log_on_pypy_and_graalpy
+def close_generator_in_lock():
+    """
+    >>> generator = close_generator_in_lock()
+    >>> next(generator)
+    >>> generator.close()
+    >>> release_log
+    ['released']
+    """
+    release_log.clear()
+    with LoggedRelease().lock:
+        yield
+
+# The expression for a lock can hold references that the "with" statement doesn't need
+# (here an argument of the call that returns the lock).  They must be released on every
+# way out of the block too.
+
+cdef cython.pymutex* select_lock(use_first, cython.pymutex *first, cython.pymutex *second) noexcept:
+    return first if use_first else second
+
+@skip_release_log_on_pypy_and_graalpy
+def break_from_selected_lock():
+    """
+    >>> break_from_selected_lock()
+    >>> release_log
+    ['released', 'after loop']
+    """
+    cdef cython.pymutex first, second
+    release_log.clear()
+    while True:
+        with select_lock(LoggedRelease(), &first, &second)[0]:
+            break
+    release_log.append("after loop")

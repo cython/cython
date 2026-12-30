@@ -3,6 +3,7 @@
 # tag: cyfunction
 
 import platform
+import weakref
 cimport cython
 
 from functools import wraps, update_wrapper
@@ -429,6 +430,22 @@ def test_fused_module(cython.numeric arg):
     pass
 
 
+def test_weakref():
+    """
+    >>> test_weakref()() == test_weakref
+    True
+    """
+    return weakref.ref(test_weakref)
+
+
+def test_weakref_fused(cython.numeric dummy_arg):
+    """
+    >>> test_weakref_fused(0.0)() == test_weakref_fused
+    True
+    """
+    return weakref.ref(test_weakref_fused)
+
+
 def to_be_wrapped(a: int, b: float):
     """
     Hello from to_be_wrapped's docstring
@@ -451,7 +468,7 @@ def test_wraps(f):
     ...     wrapped_func.__annotations__, to_be_wrapped.__annotations__)
     True
     >>> wrapped_func.__doc__
-    "\\n    Hello from to_be_wrapped's docstring\\n    "
+    "\\nHello from to_be_wrapped's docstring\\n"
 
     >>> def py_to_be_wrapped(a: int, b: float):
     ...     return None
