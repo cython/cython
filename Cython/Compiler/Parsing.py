@@ -10,8 +10,7 @@ cython.declare(Nodes=object, ExprNodes=object, EncodedString=object,
                bytes_literal=object, StringEncoding=object,
                FileSourceDescriptor=object, lookup_unicodechar=object,
                Future=object, Options=object, error=object, warning=object,
-               Builtin=object, ModuleNode=object, _unicode=object, _bytes=object,
-               re=object, _parse_escape_sequences=object, _parse_escape_sequences_raw=object,
+               Builtin=object, ModuleNode=object, re=object,
                partial=object, reduce=object,
                _CDEF_MODIFIERS=tuple, COMMON_BINOP_MISTAKES=dict)
 

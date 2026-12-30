@@ -1,5 +1,5 @@
 # mode: run
-# tag: syntax
+# tag: syntax, gh8136
 
 """
 Uses TreeFragment to test invalid syntax.
@@ -8,10 +8,14 @@ Uses TreeFragment to test invalid syntax.
 
 import ast
 import textwrap
+from pathlib import Path
+from unittest.mock import patch
 
 from ...TestUtils import CythonTest
-from .. import ExprNodes
+from .. import ExprNodes, Options, Pipeline
 from ..Errors import CompileError
+from ..ParseTreeTransforms import AnalyseDeclarationsTransform
+from ..TreeFragment import StringParseContext, parse_from_strings
 
 # Copied from CPython's test_grammar.py
 VALID_UNDERSCORE_LITERALS = [
@@ -139,6 +143,37 @@ INVALID_ELLIPSIS = [
 
 
 class TestGrammar(CythonTest):
+
+    @patch.object(Options, "cimport_from_pyx", True)
+    def test_unused_globals(self):
+        root = Path(__file__).resolve().parents[2]
+        for module, control, unused in [
+            ("Compiler/ExprNodes", "error", ("warn_once", "debug_temp_alloc", "builtin_sequence_types")),
+            ("Compiler/Nodes", "copy", ("os",)),
+            ("Compiler/ParseTreeTransforms", "LetNode", ("UtilNodes",)),
+            ("Compiler/Parsing", "Nodes", ("_unicode", "_bytes", "_parse_escape_sequences", "_parse_escape_sequences_raw")),
+            ("Utils", "wraps", ("update_wrapper", "partial")),
+        ]:
+            # Only analyse module-level declarations. Compiling the compiler itself is slow.
+            source = (root / f"{module}.py").read_text(encoding="utf8")
+            declarations = [
+                ast.unparse(stmt) for stmt in ast.parse(source).body
+                if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)
+                and ast.unparse(stmt.value.func) == "cython.declare"
+            ]
+            context = StringParseContext("test", options=Options.CompilationOptions(Options.default_options))
+            tree = parse_from_strings("test", "\n".join(["import cython", *declarations]), context=context)
+            for stage in Pipeline.create_pipeline(context, "py"):
+                if stage is not None:
+                    tree = stage(tree)
+                if isinstance(stage, AnalyseDeclarationsTransform):
+                    break
+
+            used_globals = {entry.name for entry in tree.scope.var_entries if entry.used}
+            self.assertIn(control, used_globals)
+            for name in unused:
+                with self.subTest(module=module, name=name):
+                    self.assertNotIn(name, used_globals)
 
     def test_invalid_number_literals(self):
         for literal in INVALID_UNDERSCORE_LITERALS:
