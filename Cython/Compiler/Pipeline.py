@@ -1,11 +1,25 @@
 import itertools
 from time import time
+try:
+    from threading import RLock
+except ImportError:
+    # For platforms with no threading available
+    class RLock:
+        def __enter__(self):
+            pass
+        def __exit__(self, exc_type, exc_val, tb):
+            pass
 
 from . import Errors
 from . import DebugFlags
 from . import Options
 from .Errors import CompileError, InternalError, AbortError
 from . import Naming
+
+# Avoid the need to make Cython itself thread-safe.
+# run_pipeline is shared by all entry points so is a reasonable place to put the lock.
+# Recursive because Cython creates sub-pipelines in its work.
+_pipeline_lock = RLock()
 
 #
 # Really small pipeline stages
@@ -393,6 +407,13 @@ def _make_debug_phase_runner(phase_name):
 
 
 def run_pipeline(pipeline, source, printtree=True):
+    with _pipeline_lock:
+        return _run_pipeline(pipeline, source, printtree)
+
+def _run_pipeline(pipeline, source, printtree):
+    """
+    Use _run_pipeline to call this locked.
+    """
     from .Visitor import PrintTree
     try:
         timings = threadlocal.cython_pipeline_timings
