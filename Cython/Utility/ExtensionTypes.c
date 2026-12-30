@@ -134,18 +134,6 @@ CYTHON_UNUSED static int __Pyx_PyType_HasMultipleInheritance(PyTypeObject *t) {
 // Wrapper around PyType_Ready() with some runtime checks and fixes
 // to deal with multiple inheritance.
 static int __Pyx_PyType_Ready(PyTypeObject *t) {
-
-#if CYTHON_USE_TYPE_SPECS || !CYTHON_COMPILING_IN_CPYTHON
-    // avoid C warning about unused helper function
-    (void)&__Pyx_PyObject_CallMethod0;
-#if CYTHON_USE_TYPE_SPECS
-    (void)&__Pyx_validate_bases_tuple;
-#endif
-
-    return PyType_Ready(t);
-
-#else
-    int r;
     {
         PyTypeObject *base = __Pyx_PyType_GetSlot(t, tp_base, PyTypeObject*);
         if (base && unlikely(PyType_GetFlags(base) & Py_TPFLAGS_HEAPTYPE)) {
@@ -160,6 +148,18 @@ static int __Pyx_PyType_Ready(PyTypeObject *t) {
             }
         }
     }
+
+#if CYTHON_USE_TYPE_SPECS || !CYTHON_COMPILING_IN_CPYTHON
+    // avoid C warning about unused helper function
+    (void)&__Pyx_PyObject_CallMethod0;
+#if CYTHON_USE_TYPE_SPECS
+    (void)&__Pyx_validate_bases_tuple;
+#endif
+
+    return PyType_Ready(t);
+
+#else
+    int r;
 
     if (!__Pyx_PyType_HasMultipleInheritance(t)) {
         // shortcut - if none of the base classes do multiple inheritance then we don't need to
