@@ -1039,6 +1039,7 @@ class ControlFlowAnalysis(CythonTransform):
                 self._visit(case.body)
                 if self.flow.block:
                     self.flow.block.add_child(next_block)
+                self.flow.block = None
             elif isinstance(case, SubstitutedMatchCaseNode):
                 self.flow.nextblock()
                 if guard_block:
