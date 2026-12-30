@@ -6019,6 +6019,7 @@ class CClassDefNode(ClassDefNode):
                         "((PyWrapperDescrObject *)wrapper)->d_base = &%s;" % (
                             func.wrapperbase_cname))
                     code.putln("}")
+                    code.putln("Py_DECREF(wrapper);")
                     code.putln("}")
                     code.putln('#endif')
                     if preprocessor_guard:
