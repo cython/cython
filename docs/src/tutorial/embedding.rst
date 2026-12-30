@@ -70,6 +70,30 @@ The C ``main()`` function of your program could look like this:
 (Adapted from the `CPython documentation
 <https://docs.python.org/3/extending/extending.html#the-module-s-method-table-and-initialization-function>`_.)
 
+On Windows, you can build the example with MSVC. Install the C++ build
+tools for Visual Studio and open a Developer Command Prompt for the architecture
+of your Python installation (for example, the x64 Native Tools Command Prompt
+for 64-bit x86 Python). Use a Python installation with the development headers
+and import libraries.
+
+To use the ``main()`` in ``embedded_main.c``, generate ``embedded.c`` and
+``embedded.h`` without ``--embed``. Run the following commands in the directory
+containing ``embedded.pyx`` and ``embedded_main.c``. Replace ``C:\Python314``
+with the path printed by the first command.
+
+.. code-block:: bat
+
+    python -c "import sys; print(sys.base_prefix)"
+    set "PYBASE=C:\Python314"
+    python -m cython embedded.pyx
+    cl /MD /I"%PYBASE%\include" embedded.c embedded_main.c /Fe:embedded.exe /link /LIBPATH:"%PYBASE%\libs"
+    set "PATH=%PYBASE%;%PATH%"
+    embedded.exe
+
+``/I`` locates the Python headers and ``/LIBPATH`` points the linker at the
+Python import library. Keep the directory containing the Python DLL on
+``PATH`` when you run ``embedded.exe``.
+
 Instead of writing such a ``main()`` function yourself, you can also let
 Cython generate one into your module's C file with the ``cython --embed`` option.
 
