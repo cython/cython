@@ -82,7 +82,8 @@ jobs:
     needs: [file-changes, sanitizers, pydebug]
     if: ${{ !cancelled() }}
     env:
-      FAIL: ${{ case(contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'), 1, 0) }}
+      NEEDS: ${{ toJSON(needs) }}
     runs-on: ubuntu-latest
     steps:
-      - run: exit $FAIL
+      # Accept only good results: a job that never got a runner is neither 'failure' nor 'cancelled'.
+      - run: jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$NEEDS"
