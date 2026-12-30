@@ -3147,6 +3147,81 @@ class TestPatma(unittest.TestCase):
                         h = 1
                 self.assertEqual(h, 1)
 
+    def test_first_assignment_in_multiple_arms(self):
+        # https://github.com/cython/cython/issues/8193
+        # A name that gets its first assignment inside the arms of a
+        # match statement is still unbound when a later arm runs after
+        # an earlier arm did not match.
+        def command(value):
+            match value:
+                case [a, b]:
+                    r = "pair"
+                case str():
+                    r = "str"
+                case {"k": v}:
+                    r = "has k"
+                case _:
+                    r = "other"
+            return r
+
+        self.assertEqual(command([1, 2]), "pair")
+        self.assertEqual(command([1]), "other")
+        self.assertEqual(command(1), "other")
+        self.assertEqual(command("ab"), "str")
+        self.assertEqual(command({"k": 1}), "has k")
+        self.assertEqual(command(None), "other")
+
+    def test_first_assignment_after_literal_arm(self):
+        # https://github.com/cython/cython/issues/8193
+        # The arm that follows a structural arm decides the cleanup form
+        # of the assignment, even when a literal arm precedes it.
+        def command(value):
+            match value:
+                case 1:
+                    r = "one"
+                case [a, b]:
+                    r = "pair"
+                case _:
+                    r = "other"
+            return r
+
+        self.assertEqual(command(1), "one")
+        self.assertEqual(command([1, 2]), "pair")
+        self.assertEqual(command(1.5), "other")
+
+    def test_arm_reading_target_of_earlier_arm(self):
+        # https://github.com/cython/cython/issues/8193
+        # A target bound by an earlier arm's pattern may still be unbound
+        # in a later arm when the earlier pattern did not match.
+        def command(value):
+            match value:
+                case [a, b] if b:
+                    r = "pair"
+                case _:
+                    r = a
+            return r
+
+        self.assertEqual(command([1, 2]), "pair")
+        self.assertEqual(command([1, 0]), 1)
+        with self.assertRaises(UnboundLocalError):
+            command(1)
+
+    def test_assignment_types_from_all_arms(self):
+        # https://github.com/cython/cython/issues/8193
+        # A name assigned in several arms must keep every assignment
+        # visible to type inference.
+        @cython.infer_types(True)
+        def command(value):
+            match value:
+                case [a, b]:
+                    r = "pair"
+                case _:
+                    r = 42
+            return r
+
+        self.assertEqual(command([1, 2]), "pair")
+        self.assertEqual(command(1), 42)
+
 
 class TestSyntaxErrors(unittest.TestCase):
 

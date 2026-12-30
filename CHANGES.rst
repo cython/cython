@@ -99,6 +99,12 @@ Bugs fixed
 * Signed integers passed into `cython -E` variables could be misparsed as floats.
   Patch by Basil Aji.  (Github issue :issue:`8258`)
 
+* Match statement case arms no longer assume that a name assigned in an earlier arm
+  is bound in a later arm, which could decref an unbound (NULL) variable and crash.
+  Names bound by an earlier arm's pattern are also no longer considered definitely
+  bound when that arm did not match.
+  (Github issue :issue:`8193`)
+
 Other changes
 -------------
 
