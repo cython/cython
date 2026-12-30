@@ -564,7 +564,7 @@ static CYTHON_INLINE int __Pyx_PyInt_FromNumber(PyObject **number_var, const cha
 static int __Pyx__PyInt_FromNumber(PyObject **number_var, const char *argname); /*proto*/
 
 static CYTHON_INLINE int __Pyx_PyInt_FromNumber(PyObject **number_var, const char *argname, int accept_none) {
-    // Convert any int-compatible Python number object into a Python int.
+    // Convert any Python integer object, i.e. one that supports '__index__()', into a plain Python int.
     // NOTE: This function decrefs 'number' if a conversion happens to replace the original object.
     PyObject *number = *number_var;
     if (likely((accept_none && number == Py_None) || PyLong_CheckExact(number))) {
@@ -576,10 +576,15 @@ static CYTHON_INLINE int __Pyx_PyInt_FromNumber(PyObject **number_var, const cha
 static int __Pyx__PyInt_FromNumber(PyObject **number_var, const char *argname) {
     PyObject *number = *number_var;
     PyObject *int_object;
-    if (likely(PyNumber_Check(number))) {
-        // PyNumber_Long() also parses strings, which we must reject.
+    if (likely(PyLong_Check(number))) {
         int_object = PyNumber_Long(number);
         if (unlikely(!int_object)) goto bad;
+    } else if (likely(PyIndex_Check(number))) {
+        // PyNumber_Long() would also truncate floats and other non-integer numbers.
+        int_object = PyNumber_Index(number);
+        if (unlikely(!int_object)) goto bad;
+        // PyNumber_Index() can return subtypes of int in Py3.9.
+        if (unlikely(__Pyx_PyInt_FromNumber(&int_object, argname, 0) < 0)) goto bad;
     } else {
         __Pyx_PyBuiltin_Invalid(number, "int", argname);
         goto bad;

@@ -550,6 +550,118 @@ def default_dict_annotation_typing_disabled():
     return [counts for _, counts in values.items()]
 
 
+class IntSubtype(int):
+    pass
+
+
+class WithIndex:
+    def __index__(self):
+        return 3
+
+
+class WithIndexSubtype:
+    def __index__(self):
+        return IntSubtype(4)
+
+
+class WithInt:
+    def __int__(self):
+        return 3
+
+
+class WithIntButNoIndex(WithInt):
+    # like NumPy arrays that contain a single float
+    def __index__(self):
+        raise TypeError("not an integer")
+
+
+def py_int_args(a: int, b: Optional[int] = None, c: int | None = True):
+    """
+    Other integer types are converted to plain ints, but non-integer numbers must not be truncated.
+
+    >>> py_int_args(1)
+    (1, None, 1)
+    >>> py_int_args(1, 2, None)
+    (1, 2, None)
+
+    # conversions
+    >>> py_int_args(True, IntSubtype(2), WithIndex())
+    (1, 2, 3)
+    >>> [type(arg).__name__ for arg in py_int_args(True, IntSubtype(2), WithIndex())]
+    ['int', 'int', 'int']
+    >>> import warnings
+    >>> with warnings.catch_warnings():
+    ...     warnings.simplefilter("ignore", DeprecationWarning)
+    ...     type(py_int_args(WithIndexSubtype())[0]).__name__
+    'int'
+
+    # type errors
+    >>> py_int_args(1.0)
+    Traceback (most recent call last):
+    TypeError: Argument 'a' has incorrect type (expected int, got float)
+    >>> py_int_args(1, 2.5)
+    Traceback (most recent call last):
+    TypeError: Argument 'b' has incorrect type (expected int, got float)
+    >>> py_int_args(1, 2, float('nan'))
+    Traceback (most recent call last):
+    TypeError: Argument 'c' has incorrect type (expected int, got float)
+    >>> py_int_args(WithInt())  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+    TypeError: Argument 'a' has incorrect type (expected int, got ...WithInt)
+    >>> py_int_args(WithIntButNoIndex())
+    Traceback (most recent call last):
+    TypeError: not an integer
+    >>> py_int_args(1j)
+    Traceback (most recent call last):
+    TypeError: Argument 'a' has incorrect type (expected int, got complex)
+    >>> py_int_args('1')
+    Traceback (most recent call last):
+    TypeError: Argument 'a' has incorrect type (expected int, got str)
+    """
+    assert typeof(a) == 'int object', typeof(a)
+    assert typeof(b) == 'int object', typeof(b)
+    assert typeof(c) == 'int object', typeof(c)
+
+    return a, b, c
+
+
+def py_int_result(x) -> int:
+    """
+    >>> py_int_result(True)
+    1
+    >>> py_int_result(1.5)
+    Traceback (most recent call last):
+    TypeError: Expected int, got float
+    """
+    return x
+
+
+def py_float_result(x) -> Optional[float]:
+    """
+    >>> py_float_result(1)
+    1.0
+    >>> py_float_result('1')
+    Traceback (most recent call last):
+    TypeError: Expected float, got str
+    """
+    return x
+
+
+def py_int_items(items: list[int]):
+    """
+    >>> py_int_items([1, True, IntSubtype(2), WithIndex()])
+    7
+    >>> py_int_items([1.5, 1.5])
+    Traceback (most recent call last):
+    TypeError: Expected int, got float
+    """
+    total = 0
+    for item in items:
+        assert typeof(item) == 'int object', typeof(item)
+        total += item
+    return total
+
+
 _WARNINGS = """
 15:32: Strings should no longer be used for type declarations. Use 'cython.int' etc. directly.
 15:47: Dicts should no longer be used as type annotations. Use 'cython.int' etc. directly.
