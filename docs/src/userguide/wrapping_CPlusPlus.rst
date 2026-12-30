@@ -379,11 +379,12 @@ If the loop target variable is unspecified, an assignment from type
 
 .. note::
 
-    Slicing stl containers is supported,
-    you can do ``for x in my_vector[:5]: ...`` but unlike pointers slices,
-    it will create a temporary Python object and iterate over it. Thus
-    making the iteration very slow. You might want to avoid slicing
-    C++ containers for performance reasons.
+    Slicing an STL container creates a temporary Python object. For example,
+    ``for x in my_vector[:5]: ...`` iterates over a Python list, so modifying
+    the vector inside the loop does not affect the iteration. For vectors of
+    C integers and floating-point numbers with simple integer slice bounds,
+    Cython can convert just the selected elements. Other slices may convert
+    the whole container before slicing.
 
 
 Simplified wrapping with default constructor

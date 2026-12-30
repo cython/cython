@@ -5656,8 +5656,13 @@ class SliceIndexNode(ExprNode):
     nogil = False
 
     slice = None
+    vector_slice_function = None
 
     def infer_type(self, env):
+        if self.vector_slice_function:
+            # Iteration over the snapshot yields Python objects, not the
+            # unsigned chars inferred for C++ strings.
+            return py_object_type
         base_type = self.base.infer_type(env)
         if base_type.is_string or base_type.is_cpp_class:
             return bytes_type
@@ -5757,6 +5762,12 @@ class SliceIndexNode(ExprNode):
                 self.type = base_type
             else:
                 self.type = PyrexTypes.CPtrType(base_type.base_type)
+        elif (getting and base_type.is_cpp_class and base_type.cname == 'std::vector'
+              and self.can_slice_vector(base_type)):
+            self.vector_slice_function = base_type.create_vector_slice_utility_code(env)
+            self.type = py_object_type
+            self.is_temp = True
+            return self
         elif base_type.is_string or base_type.is_cpp_string:
             self.type = default_str_type(env)
         elif base_type.is_pyunicode_ptr:
@@ -5823,6 +5834,23 @@ class SliceIndexNode(ExprNode):
                 self.stop = self.stop.coerce_to(c_int, env)
         self.is_temp = 1
         return self
+
+    def can_slice_vector(self, base_type):
+        # Converting the skipped elements must not raise or have side effects.
+        if not base_type.templates:
+            return False
+        item_type = base_type.templates[0]
+        if not (item_type.is_int or item_type.is_float) or item_type.is_unicode_char:
+            return False
+        # Bounds that can mutate the vector must run after taking the snapshot.
+        for bound in (self.start, self.stop):
+            if bound is None:
+                continue
+            if not bound.is_literal and not (bound.is_name and self.base.is_simple()):
+                return False
+            if bound.type not in (PyrexTypes.c_int_type, PyrexTypes.c_long_type, PyrexTypes.c_py_ssize_t_type):
+                return False
+        return True
 
     def analyse_as_type(self, env):
         base_type = self.base.analyse_as_type(env)
@@ -5908,6 +5936,9 @@ class SliceIndexNode(ExprNode):
                 call = f"__Pyx_PyUnicode_FromUnicode({base_result} + {start_code})"
             else:
                 call = f"__Pyx_PyUnicode_FromUnicodeAndLength({base_result} + {start_code}, {stop_code} - {start_code})"
+
+        elif self.vector_slice_function:
+            call = f"{self.vector_slice_function}({self.base.result()}, {start_code}, {stop_code})"
 
         elif base_type.is_pystr_type:
             base_result = self.base.result()

@@ -1,5 +1,7 @@
 # mode: run
-# tag: cpp, werror, no-cpp-locals
+# tag: cpp, werror, no-cpp-locals, gh2470
+
+# cython: test_assert_c_code_has = \w+ = __pyx_convert_vector_slice_to_py_int\(
 
 from cython.operator cimport dereference as d
 from cython.operator cimport preincrement as incr
@@ -163,6 +165,48 @@ def iteration_test(L):
             print(a)
     finally:
         del v
+
+def sliced_iteration(vector[int] v):
+    """
+    >>> sliced_iteration([1000, -2, 3, 4, 5, 6])
+    [1000, -2, 3, 4, 5]
+    >>> sliced_iteration([42])
+    [42]
+    >>> sliced_iteration([])
+    []
+    """
+    cdef int x
+    result = []
+    for x in v[:5]:
+        v.clear()  # Iteration must use a snapshot.
+        result.append(x)
+    return result
+
+
+def vector_slice(vector[double] v, Py_ssize_t start, Py_ssize_t stop):
+    """
+    >>> vector_slice([0.5, 1.5, 2.5], -2, 10)
+    [1.5, 2.5]
+    >>> vector_slice([0.5, 1.5, 2.5], -10, -1)
+    [0.5, 1.5]
+    >>> vector_slice([0.5, 1.5, 2.5], 2, 1)
+    []
+    """
+    return v[start:stop]
+
+
+cdef int clear_and_get_stop(vector[int]& v):
+    v.clear()
+    return 2
+
+
+def vector_slice_with_side_effect(vector[int] v):
+    """
+    >>> vector_slice_with_side_effect([1, 2, 3])
+    ([1, 2], [])
+    """
+    return v[:clear_and_get_stop(v)], v
+
 
 def reverse_iteration_test(L):
     """
