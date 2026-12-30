@@ -460,7 +460,7 @@ static int
 __Pyx_PyAsyncGen_ClearFreeLists(void)
 {
     #if CYTHON_USE_FREELISTS
-    // FIXME - fix casts when we implement freelists
+    // TODO - fix casts if/when we implement freelists
     int ret = CGLOBAL(__Pyx_ag_value_freelist_free) + CGLOBAL(__Pyx_ag_asend_freelist_free);
 
     while (CGLOBAL(__Pyx_ag_value_freelist_free)) {
@@ -534,7 +534,7 @@ __Pyx_async_gen_asend_dealloc(PyObject *o)
     #if CYTHON_USE_FREELISTS
     if (likely(CGLOBAL(__Pyx_ag_asend_freelist_free) < _PyAsyncGen_MAXFREELIST)) {
         assert(__pyx_PyAsyncGenASend_CheckExact(o));
-        // FIXME -  Fix the cast when we enable freelists for opaque types
+        // TODO -  Fix the cast if/when we enable freelists for opaque types
         CGLOBAL(__Pyx_ag_asend_freelist)[CGLOBAL(__Pyx_ag_asend_freelist_free)++] = (__pyx_PyAsyncGenASend *)o;
     } else
     #endif
@@ -776,7 +776,7 @@ __Pyx_async_gen_wrapped_val_dealloc(PyObject *g)
     #if CYTHON_USE_FREELISTS
     if (likely(CGLOBAL(__Pyx_ag_value_freelist_free) < _PyAsyncGen_MAXFREELIST)) {
         assert(__pyx__PyAsyncGenWrappedValue_CheckExact(g));
-        // FIXME - fix cast when implementing freelists on opaque types
+        // TODO - fix cast if/when implementing freelists on opaque types
         CGLOBAL(__Pyx_ag_value_freelist)[CGLOBAL(__Pyx_ag_value_freelist_free)++] = (__pyx__PyAsyncGenWrappedValue *)g;
     } else
     #endif

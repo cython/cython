@@ -1439,7 +1439,7 @@ static int __Pyx_Coroutine_clear(PyObject *self) {
     __Pyx_Coroutine_ExceptionClear(&gen->gi_exc_state);
 #ifdef __Pyx_AsyncGen_USED
     if (__Pyx_AsyncGen_CheckExact(self)) {
-        Py_CLEAR(((__pyx_PyAsyncGenObject*)gen)->ag_finalizer);
+        Py_CLEAR(__Pyx_as_PyAsyncGenObject(self)->ag_finalizer);
     }
 #endif
     Py_CLEAR(gen->gi_code);
