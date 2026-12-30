@@ -13532,12 +13532,19 @@ class DivNode(NumBinopNode):
             if self.cdivision is None:
                 self.cdivision = (
                     code.globalstate.directives['cdivision']
-                    or self.type.is_float
+                    or (self.type.is_float and self.operator != '//')
                     or ((self.type.is_numeric or self.type.is_enum) and not self.type.signed)
                 )
             if not self.cdivision:
-                code.globalstate.use_utility_code(
-                    UtilityCode.load_cached("DivInt", "CMath.c").specialize(self.type))
+                if self.type.is_float:
+                    # Avoid 'floorf()' since external typedefs may be larger than their declared 'float' type.
+                    math_h_modifier = 'l' if self.type.math_h_modifier == 'l' else ''
+                    code.globalstate.use_utility_code(
+                        UtilityCode.load_cached("DivFloat", "CMath.c").specialize(
+                            self.type, math_h_modifier=math_h_modifier))
+                else:
+                    code.globalstate.use_utility_code(
+                        UtilityCode.load_cached("DivInt", "CMath.c").specialize(self.type))
         NumBinopNode.generate_evaluation_code(self, code)
         self.generate_div_warning_code(code)
 
@@ -13611,7 +13618,7 @@ class DivNode(NumBinopNode):
         op1 = self.operand1.result()
         op2 = self.operand2.result()
 
-        if self.type.is_float and self.operator == '//':
+        if self.type.is_float and self.operator == '//' and self.cdivision:
             return f"floor({op1} / {op2})"
         elif self.truedivision or self.cdivision:
             if self.truedivision:

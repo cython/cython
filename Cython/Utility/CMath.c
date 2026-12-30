@@ -57,6 +57,32 @@ static CYTHON_INLINE %(type)s __Pyx_mod_%(type_name)s(%(type)s a, %(type)s b, in
 }
 
 
+/////////////// DivFloat.proto ///////////////
+
+static CYTHON_INLINE %(type)s __Pyx_div_%(type_name)s(%(type)s, %(type)s, int b_is_constant); /* proto */
+
+/////////////// DivFloat ///////////////
+
+static CYTHON_INLINE %(type)s __Pyx_div_%(type_name)s(%(type)s a, %(type)s b, int b_is_constant) {
+    CYTHON_UNUSED_VAR(b_is_constant);
+    %(type)s q = a / b;
+    %(type)s floor_q = floor%(math_h_modifier)s(q);
+    // The division can only round up to or across an integer if its result is integral.
+    if (q == floor_q) {
+        %(type)s r = fmod%(math_h_modifier)s(a, b);
+        if (r != 0) {
+            // Same calculation as in CPython's float_floor_div().
+            q = (a - r) / b;
+            if ((r < 0) ^ (b < 0)) q -= 1;
+            floor_q = floor%(math_h_modifier)s(q);
+            if (q - floor_q > 0.5) floor_q += 1;
+            floor_q += 0;  // -0.0 => 0.0
+        }
+    }
+    return floor_q;
+}
+
+
 /////////////// ModFloat.proto ///////////////
 
 static CYTHON_INLINE %(type)s __Pyx_mod_%(type_name)s(%(type)s, %(type)s, int b_is_constant); /* proto */
@@ -66,7 +92,11 @@ static CYTHON_INLINE %(type)s __Pyx_mod_%(type_name)s(%(type)s, %(type)s, int b_
 static CYTHON_INLINE %(type)s __Pyx_mod_%(type_name)s(%(type)s a, %(type)s b, int b_is_constant) {
     CYTHON_UNUSED_VAR(b_is_constant);
     %(type)s r = fmod%(math_h_modifier)s(a, b);
-    r += ((r != 0) & ((r < 0) ^ (b < 0))) * b;
+    if (r != 0) {
+        if ((r < 0) ^ (b < 0)) r += b;
+    } else {
+        r = copysign%(math_h_modifier)s(0.0, b);
+    }
     return r;
 }
 
