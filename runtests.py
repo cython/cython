@@ -1828,9 +1828,17 @@ class CythonPyregrTestCase(TimedTest, CythonRunTestCase):
         from Cython.Compiler import Options
         Options.error_on_unknown_names = False
         Options.error_on_uninitialized = False
+        patch_inspect_isfunction()
+        self._saved_directive_defaults = dict(Options._directive_defaults)
         Options._directive_defaults.update(dict(
             binding=True, always_allow_keywords=True,
             set_initial_path="SOURCEFILE"))
+
+    def tearDown(self):
+        super().tearDown()
+        from Cython.Compiler import Options
+        Options._directive_defaults.clear()
+        Options._directive_defaults.update(self._saved_directive_defaults)
 
     def related_files(self, test_directory, module_name):
         return _list_pyregr_data_files(test_directory)
@@ -1868,7 +1876,8 @@ class CythonPyregrTestCase(TimedTest, CythonRunTestCase):
             def run_doctest(module, verbosity=None):
                 return self._run_doctest(result, module)
 
-            backup = (support.run_unittest, support.run_doctest)
+            # Python 3.11 removed these helpers.
+            backup = {name: getattr(support, name, None) for name in ('run_unittest', 'run_doctest')}
             support.run_unittest = run_unittest
             support.run_doctest = run_doctest
 
@@ -1888,11 +1897,18 @@ class CythonPyregrTestCase(TimedTest, CythonRunTestCase):
                             'lambda: module.test_main()',
                             fake_caller_module_globals, fake_caller_module_globals)
                         call_tests()
-                        sys.stdout.flush() # helps in case of crashes
+                    else:
+                        # CPython's test modules no longer have a test_main().
+                        self._run_unittest(result, unittest.TestLoader().loadTestsFromModule(module))
+                    sys.stdout.flush() # helps in case of crashes
                 except (unittest.SkipTest, support.ResourceDenied):
                     result.addSkip(self, 'ok')
             finally:
-                support.run_unittest, support.run_doctest = backup
+                for name, function in backup.items():
+                    if function is None:
+                        delattr(support, name)
+                    else:
+                        setattr(support, name, function)
 
         run_single_test(result, run_test)
 
@@ -3287,7 +3303,7 @@ def runtests(options, cmd_args, coverage=None):
             test_suite.addTest(filetests.build_suite())
 
     if options.system_pyregr and languages:
-        sys_pyregr_dir = os.path.join(sys.prefix, 'lib', 'python'+sys.version[:3], 'test')
+        sys_pyregr_dir = os.path.join(sysconfig.get_path('stdlib'), 'test')
         if not os.path.isdir(sys_pyregr_dir):
             sys_pyregr_dir = os.path.join(os.path.dirname(sys.executable), 'Lib', 'test')  # source build
         if os.path.isdir(sys_pyregr_dir):
