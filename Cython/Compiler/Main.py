@@ -61,6 +61,7 @@ class Context:
 
     cython_scope = None
     language_level = None  # warn when not set but default to Py2
+    enable_future_pep_758_exception_syntax = False
 
     def __init__(self, include_directories, compiler_directives, cpp=False,
                  language_level=None, options=None):
@@ -86,6 +87,8 @@ class Context:
             self.set_language_level(language_level)
 
         self.legacy_implicit_noexcept = self.compiler_directives.get('legacy_implicit_noexcept', False)
+        self.enable_future_pep_758_exception_syntax = self.compiler_directives.get(
+            'enable_future_pep_758_exception_syntax', False)
 
         self.gdb_debug_outputwriter = None
 
