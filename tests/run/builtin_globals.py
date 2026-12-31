@@ -14,3 +14,12 @@ def default_args(value=NEW):
     True
     """
     return value
+
+
+def globals_as_value():
+    """
+    >>> import builtins
+    >>> globals_as_value()['globals'] is builtins.globals
+    True
+    """
+    return {'globals': globals}
