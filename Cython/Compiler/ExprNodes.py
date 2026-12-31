@@ -6606,6 +6606,13 @@ class SimpleCallNode(CallNode):
                 self.result_code = "<error>"
                 return
 
+            if self.function.is_subscript and self.function.type_indices:
+                if message := func_type.argument_count_error(len(args)):
+                    error(self.pos, message)
+                    self.type = PyrexTypes.error_type
+                    self.result_code = "<error>"
+                    return
+
         # Check no. of args
         max_nargs = len(func_type.args)
         expected_nargs = max_nargs - func_type.optional_arg_count
