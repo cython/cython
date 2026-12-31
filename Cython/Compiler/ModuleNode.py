@@ -3307,6 +3307,7 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
         # Error handling and function exit.
 
         code.put_label(done)
+        code.putln("Py_DECREF(__pyx_interned_name);")
         code.putln("return 0;")
 
         if code.label_used(code.error_label):

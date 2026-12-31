@@ -5,6 +5,7 @@ PYTHON -c "import star_import_noall_things"
 PYTHON -c "import star_import_all_things_cclass"
 PYTHON -c "import star_import_noall_things_cclass"
 PYTHON -c "import star_import_all_null"
+PYTHON check_star_import_refcount.py
 
 ######## setup.py ########
 
@@ -14,6 +15,31 @@ from Cython.Build import cythonize
 setup(
     ext_modules = cythonize("*.pyx"),
 )
+
+######## check_star_import_refcount.py ########
+
+import sys
+import sysconfig
+import types
+
+source = sys.modules['star_refcount_source'] = types.ModuleType('star_refcount_source')
+name = ''.join(('star_import_refcount_', 'x' * 200))
+source.__dict__[name] = None
+check_refcount = sys.implementation.name == 'cpython' and not sysconfig.get_config_var('Py_GIL_DISABLED')
+if check_refcount:
+    before = sys.getrefcount(name)
+
+import star_refcount_destination
+
+value = star_refcount_destination.__dict__.pop(name)
+assert value is None
+if check_refcount:
+    after = sys.getrefcount(name)
+    assert after == before, (before, after)
+
+######## star_refcount_destination.pyx ########
+
+from star_refcount_source import *
 
 ######## star_cimport_ext.pyx ########
 
