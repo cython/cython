@@ -394,3 +394,51 @@ def unicode_concat_closure():
             s += '?'
         return s
     return cl
+
+
+def genexpr_in_subscript(d, names):
+    """
+    >>> d = {(1, 2): 3}
+    >>> genexpr_in_subscript(d, [1, 2])
+    >>> d
+    {(1, 2): 4}
+    """
+    d[tuple(n for n in names)] += 1
+
+
+def genexpr_in_subscript_try(d, names):
+    """
+    >>> d = {(1, 2): 3}
+    >>> genexpr_in_subscript_try(d, [1, 2])
+    'ok'
+    >>> d
+    {(1, 2): 4}
+    >>> genexpr_in_subscript_try(d, [1])
+    'KeyError'
+    """
+    try:
+        d[tuple(n for n in names)] += 1
+    except KeyError:
+        return 'KeyError'
+    return 'ok'
+
+
+def lambda_in_subscript(d):
+    """
+    >>> d = {5: 1}
+    >>> lambda_in_subscript(d)
+    >>> d
+    {5: 3}
+    """
+    d[(lambda: 5)()] += 2
+
+
+def genexpr_in_attribute_object(objs):
+    """
+    >>> class A: x = 1
+    >>> a = A()
+    >>> genexpr_in_attribute_object([a])
+    >>> a.x
+    2
+    """
+    next(o for o in objs).x += 1
