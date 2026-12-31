@@ -901,7 +901,14 @@ class ControlFlowAnalysis(CythonTransform):
         self.in_inplace_assignment = True
         self.visitchildren(node)
         self.in_inplace_assignment = False
-        self.mark_assignment(node.lhs, self.constant_folder(node.create_binop_node()))
+        if node.lhs.is_name:
+            self.mark_assignment(node.lhs, self.constant_folder(node.create_binop_node()))
+        elif self.flow.block and self.flow.exceptions:
+            # 'lhs' was visited above. Visiting it again would analyse the scope of
+            # a lambda or generator expression inside of it twice, which is an error.
+            exc_descr = self.flow.exceptions[-1]
+            self.flow.block.add_child(exc_descr.entry_point)
+            self.flow.nextblock()
         return node
 
     def visit_DelStatNode(self, node):
