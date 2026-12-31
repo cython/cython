@@ -3901,6 +3901,15 @@ class OptimizeBuiltinCalls(Visitor.NodeRefCleanupMixin,
             ],
         exception_value=-1)
 
+    PyBytes_TailmatchLiteral_func_type = PyrexTypes.CFuncType(
+        PyrexTypes.c_bint_type, [
+            PyrexTypes.CFuncTypeArg("self", Builtin.bytes_type, None),
+            PyrexTypes.CFuncTypeArg("literal", PyrexTypes.c_const_char_ptr_type, None),
+            PyrexTypes.CFuncTypeArg("length", PyrexTypes.c_py_ssize_t_type, None),
+            PyrexTypes.CFuncTypeArg("direction", PyrexTypes.c_int_type, None),
+        ],
+        exception_value=-1)
+
     def _handle_simple_method_unicode_endswith(self, node, function, args, is_unbound_method):
         return self._inject_tailmatch(
             node, function, args, is_unbound_method, 'str', 'endswith',
@@ -3919,6 +3928,21 @@ class OptimizeBuiltinCalls(Visitor.NodeRefCleanupMixin,
         if len(args) not in (2,3,4):
             self._error_wrong_arg_count(f"{type_name}.{method_name}", node, args, "2-4")
             return node
+        if type_name == 'bytes' and len(args) == 2 and isinstance(args[1], ExprNodes.BytesNode):
+            # Pass the literal and its size directly so the C compiler can inline the comparison.
+            literal = args[1]
+            method_call = self._substitute_method_call(
+                node, function, "__Pyx_PyBytes_TailmatchLiteral", self.PyBytes_TailmatchLiteral_func_type,
+                method_name, is_unbound_method, [
+                    args[0],
+                    literal.coerce_to(PyrexTypes.c_const_char_ptr_type, self.current_env()),
+                    ExprNodes.IntNode.for_int(node.pos, len(literal.value), type=PyrexTypes.c_py_ssize_t_type),
+                    ExprNodes.IntNode.for_int(node.pos, direction),
+                ],
+                utility_code=UtilityCode.load_cached("bytes_tailmatch_literal", "StringTools.c"),
+            )
+            return method_call.coerce_to(Builtin.bool_type, self.current_env())
+
         self._inject_int_default_argument(
             node, args, 2, PyrexTypes.c_py_ssize_t_type, "0")
         self._inject_int_default_argument(
