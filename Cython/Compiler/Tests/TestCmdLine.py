@@ -32,10 +32,12 @@ def patched_exists(path):
 @patch('os.path.exists', new=Mock(side_effect=patched_exists))
 class CmdLineParserTest(TimedTest):
     def setUp(self):
+        super().setUp()
         self._options_backup = backup_Options()
 
     def tearDown(self):
         restore_Options(self._options_backup)
+        super().tearDown()
 
     def check_default_global_options(self, white_list=[]):
         self.assertEqual(check_global_options(self._options_backup, white_list), "")
@@ -46,6 +48,13 @@ class CmdLineParserTest(TimedTest):
         for name in default_options.__dict__.keys():
             if name not in white_list:
                 self.assertEqual(getattr(options, name, no_value), getattr(default_options, name), msg="error in option " + name)
+
+    def test_restore_options(self):
+        Options.annotate = not Options.annotate
+        Options.option_added_by_test = True
+        restore_Options(self._options_backup)
+        self.assertFalse(hasattr(Options, 'option_added_by_test'))
+        self.check_default_global_options()
 
     def test_short_options(self):
         options, sources = parse_command_line([

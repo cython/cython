@@ -187,6 +187,7 @@ class TestInterpretCompilerDirectives(TransformTest):
 
     def tearDown(self):
         DebugFlags.debug_exception_on_error = self.debug_exception_on_error
+        super().tearDown()
 
     def test_parallel_directives_cimports(self):
         self.run_pipeline(self.pipeline, self.import_code)

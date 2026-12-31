@@ -6,6 +6,7 @@ from Cython.TestUtils import TimedTest
 class TestShadow(TimedTest):
     def tearDown(self):
         Errors.reset()  # help out any future tests
+        super().tearDown()
 
     def test_all_directives_in_shadow(self):
         missing_directives = []
