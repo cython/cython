@@ -1972,7 +1972,7 @@ class BuiltinObjectType(PyObjectType):
             type_check = f"__Pyx_PyExc_{type_name}_Check"
         else:
             type_check = f'Py{type_name.capitalize()}_Check'
-        if exact and not self.is_exception_type and type_name not in ('bool', 'slice', 'memoryview'):
+        if exact and not self.is_exception_type and type_name not in ('bool', 'slice', 'memoryview', 'range'):
             type_check += 'Exact'
         return type_check
 

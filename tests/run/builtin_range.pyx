@@ -53,3 +53,24 @@ def isinstance_range(x):
     False
     """
     return isinstance(x, range)
+
+
+def loop_over_ranges():
+    """
+    >>> loop_over_ranges()
+    [0, 1, 2, 5, 6]
+    """
+    return [i for r in (range(3), range(5, 7)) for i in r]
+
+
+def assign_range(x):
+    """
+    >>> assign_range(range(3))
+    range(0, 3)
+    >>> assign_range(None)
+    >>> assign_range([])
+    Traceback (most recent call last):
+    TypeError: Expected range, got list
+    """
+    cdef range r = x
+    return r
