@@ -50,8 +50,8 @@ def context(position):
         "Please replace filename strings with Scanning.FileSourceDescriptor instances %r" % source)
     try:
         F = source.get_lines()
-    except UnicodeDecodeError:
-        # file has an encoding problem
+    except (UnicodeDecodeError, LookupError):
+        # file has an encoding problem (bad or unknown codec name)
         s = "[unprintable code]"
     else:
         s = '\n'.join(F[max(0, position[1]-6):position[1]])

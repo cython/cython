@@ -395,7 +395,12 @@ class Context:
         # Parse the given source file and return a parse tree.
         num_errors = Errors.get_errors_count()
         try:
-            with source_desc.get_file_object() as f:
+            try:
+                f = source_desc.get_file_object()
+            except LookupError as e:
+                # Unknown codec name in the coding declaration.
+                raise self._report_unknown_encoding(source_desc, e)
+            with f:
                 from . import Parsing
                 s = PyrexScanner(f, source_desc, source_encoding = f.encoding,
                                  scope = scope, context = self)
@@ -433,6 +438,11 @@ class Context:
         return error((source_desc, line, column),
                      "Decoding error, missing or incorrect coding=<encoding-name> "
                      "at top of source (cannot decode with encoding %r: %s)" % (encoding, msg))
+
+    def _report_unknown_encoding(self, source_desc, exc):
+        return error((source_desc, 1, 0),
+                     "Decoding error, missing or incorrect coding=<encoding-name> "
+                     "at top of source (%s)" % exc)
 
     def extract_module_name(self, path, options):
         # Find fully_qualified module name from the full pathname
