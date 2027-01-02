@@ -584,12 +584,16 @@ class PyrexScanner(Scanner):
         self.next()
         next = self.sy, self.systring
         self.unread(self.sy, self.systring, self.position())
+        if self.put_back_on_failure:
+            self.put_back_on_failure.pop()
         self.sy, self.systring = saved
         self.last_token_position_tuple = saved_pos
         return next
 
     def put_back(self, sy, systring, pos):
         self.unread(self.sy, self.systring, self.last_token_position_tuple)
+        if self.put_back_on_failure:
+            self.put_back_on_failure.pop()
         self.sy = sy
         self.systring = systring
         self.last_token_position_tuple = pos
@@ -674,16 +678,18 @@ def tentatively_scan(scanner: PyrexScanner):
         except CompileError:
             pass
         finally:
+            tokens_to_put_back = scanner.put_back_on_failure
+            scanner.put_back_on_failure = None
             if errors:
-                if scanner.put_back_on_failure:
-                    for put_back in reversed(scanner.put_back_on_failure[:-1]):
+                if tokens_to_put_back:
+                    for put_back in reversed(tokens_to_put_back[:-1]):
                         scanner.put_back(*put_back)
                     # we need to restore the initial state too
                     scanner.put_back(*initial_state)
             elif put_back_on_failure is not None:
                 # the outer "tentatively_scan" block that we're in might still
                 # want to undo this block
-                put_back_on_failure.extend(scanner.put_back_on_failure)
+                put_back_on_failure.extend(tokens_to_put_back)
             scanner.put_back_on_failure = put_back_on_failure
     finally:
         release_errors(ignore=True)
