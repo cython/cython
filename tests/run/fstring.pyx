@@ -732,6 +732,42 @@ def generated_fstring(int i, float f, unicode u not None, o):
     )
 
 
+@cython.test_fail_if_path_exists(
+    "//ModNode",
+)
+@cython.test_assert_path_exists(
+    "//FormattedValueNode",
+    "//JoinedStrNode",
+)
+def percent_right_aligned(o, str s, int i):
+    """
+    >>> print(percent_right_aligned('ab', 'xyz', 42))
+    |   ab|  'ab'|  'ab'|   ab|    a|  xyz|   42|
+    >>> print(percent_right_aligned(None, None, -1))
+    | None|  None|  None| None|    N| None|   -1|
+    >>> print(percent_right_aligned(1.5, 'long string', 123456))
+    |  1.5|   1.5|   1.5|  1.5|    1|long string|123456|
+    """
+    return "|%5s|%6r|%6a|%005s|%5.1s|%5s|%5s|" % (o, o, o, o, o, s, i)
+
+
+@cython.test_fail_if_path_exists(
+    "//ModNode",
+)
+@cython.test_assert_path_exists(
+    "//FormattedValueNode",
+    "//JoinedStrNode",
+)
+def percent_left_aligned(o, int i, double f):
+    """
+    >>> print(percent_left_aligned(42, 42, 1.5))
+    |42   |42   |42   |42   |2a   |1.5   |
+    >>> print(percent_left_aligned(-7, -7, -0.25))
+    |-7   |-7   |-7   |-7   |-7   |-0.2  |
+    """
+    return "|%-5s|%-05s|%-05d|%-05d|%-05x|%-06.1f|" % (o, o, o, i, i, f)
+
+
 @cython.test_assert_path_exists(
     "//FormattedValueNode",
     "//JoinedStrNode",
