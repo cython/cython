@@ -589,3 +589,56 @@ __doc__ += """
 >>> print(has_lambda.__doc__)
 has_lambda(arg=...)
 """
+
+
+cdef class InitDoc:
+    def __init__(self, a=1):
+        """Initialise with a."""
+
+
+cdef class ClassDoc:
+    """Class documentation."""
+
+    def __init__(self, int a=1):
+        pass
+
+
+cdef class ClassAndInitDoc:
+    """Class documentation."""
+
+    def __init__(self, a=1):
+        """Initialise with a."""
+
+
+cdef extern from *:
+    int CYTHON_UPDATE_DESCRIPTOR_DOC
+
+
+if CYTHON_UPDATE_DESCRIPTOR_DOC:
+    __doc__ += ur"""
+    >>> print(InitDoc.__doc__)
+    None
+    >>> print(InitDoc.__init__.__doc__)
+    InitDoc.__init__(self, a=1)
+    <BLANKLINE>
+    Initialise with a.
+    >>> print(ClassAndInitDoc.__init__.__doc__)
+    Initialise with a.
+    """
+else:
+    __doc__ += ur"""
+    >>> print(InitDoc.__doc__)
+    InitDoc(a=1)
+    """
+
+__doc__ += ur"""
+>>> print(ClassDoc.__doc__)
+ClassDoc(int a=1)
+<BLANKLINE>
+Class documentation.
+
+>>> print(ClassAndInitDoc.__doc__)
+ClassAndInitDoc(a=1)
+<BLANKLINE>
+Class documentation.
+"""

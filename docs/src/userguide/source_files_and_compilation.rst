@@ -727,6 +727,11 @@ Cython code.  Here is the list of currently supported directives:
 ``embedsignature.format`` (``c`` / ``python`` / ``clinic``), *default="c"*
     If set to ``c``, Cython will generate signatures preserving
     C type declarations and Python type annotations.
+    For extension types, the constructor signature is normally added to
+    the class docstring. If only ``__init__`` has a docstring, its signature
+    is added there and the class docstring remains unset. On runtimes
+    that cannot set special method docstrings, including Limited API
+    builds, the signature stays on the class.
     If set to ``python``, Cython will do a best attempt to use
     pure-Python type annotations in embedded signatures. For arguments
     without Python type annotations, the C type is mapped to the
