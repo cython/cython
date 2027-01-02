@@ -4,16 +4,16 @@
 
 
 import cython
-cython.declare(error=object, warning=object, warn_once=object, InternalError=object,
+cython.declare(error=object, warning=object, InternalError=object,
                CompileError=object, UtilityCode=object, TempitaUtilityCode=object,
                StringEncoding=object, operator=object, local_errors=object, report_error=object,
                Naming=object, Nodes=object, PyrexTypes=object, py_object_type=object,
                list_type=object, tuple_type=object, set_type=object, dict_type=object, bool_type=object,
                unicode_type=object, bytes_type=object, type_type=object, int_type=object,
                Builtin=object, Symtab=object, Utils=object, find_coercion_error=object,
-               debug_disposal_code=object, debug_temp_alloc=object, debug_coercion=object,
+               debug_disposal_code=object, debug_coercion=object,
                frozenset_type=object, bytearray_type=object, slice_type=object,
-               builtin_sequence_types=object, build_line_table=object,
+               build_line_table=object,
                inspect=object, copy=object, os=object, re=object, sys=object,
                itertools=object, defaultdict=object,
 )

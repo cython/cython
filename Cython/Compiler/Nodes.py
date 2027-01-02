@@ -5,7 +5,7 @@
 
 import cython
 
-cython.declare(os=object, copy=object, chain=object, reduce=object,
+cython.declare(copy=object, chain=object, reduce=object,
                Builtin=object, error=object, warning=object, Naming=object, PyrexTypes=object,
                py_object_type=object, ModuleScope=object, LocalScope=object, ClosureScope=object,
                StructOrUnionScope=object, PyClassScope=object,
