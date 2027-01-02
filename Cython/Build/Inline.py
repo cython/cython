@@ -429,7 +429,7 @@ def strip_common_indent(code):
     return '\n'.join(lines)
 
 
-module_statement = re.compile(r'^((cdef +(extern|class))|cimport|(from .+ cimport)|(from .+ import +[*]))')
+module_statement = re.compile(r'^((cdef +(extern|class|import)\b)|cimport|(from .+ cimport)|(from .+ import +[*]))')
 def extract_func_code(code):
     module = []
     function = []

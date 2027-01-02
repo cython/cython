@@ -53,6 +53,23 @@ class TestInline(CythonTest):
         foo = inline("def foo(x): return x * x", **self._call_kwds)['foo']
         self.assertEqual(foo(7), 49)
 
+    def test_c_declarations(self):
+        # C declarations are only allowed at the module level.
+        for declaration in ('cdef extern from', 'cdef import from'):
+            with self.subTest(declaration):
+                self.assertEqual(inline(f"""
+                    {declaration} "math.h":
+                        double fabs(double)
+                    return fabs(x)
+                """, x=-2.0, **self._call_kwds), 2.0)
+
+    def test_c_variables_named_like_keywords(self):
+        self.assertEqual(inline("""
+            cdef external = 1
+            cdef classes = 2
+            cdef imported = 3
+        """, **self._call_kwds), dict(external=1, classes=2, imported=3))
+
     def test_class_ref(self):
         class Type:
             pass

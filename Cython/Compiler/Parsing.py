@@ -3486,7 +3486,12 @@ def p_api(s: PyrexScanner) -> cython.bint:
 
 @cython.cfunc
 def p_cdef_statement(s: PyrexScanner, pos, ctx):
-    ctx.visibility = p_visibility(s, ctx.visibility)
+    outer_visibility = ctx.visibility
+    ctx.visibility = p_visibility(s, outer_visibility)
+    if ctx.level == 'function' and outer_visibility != 'extern':
+        # Only report the outermost 'extern', not each declaration inside of its block.
+        if ctx.visibility == 'extern' or s.sy == 'import':
+            error(pos, "C extern declaration not allowed here")
     ctx.api = ctx.api or p_api(s)
     if ctx.api:
         if ctx.visibility not in ('private', 'public'):
