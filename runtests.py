@@ -629,7 +629,10 @@ class ErrorWriter(object):
 
     def write(self, value):
         if self.encoding:
-            value = value.encode('ISO-8859-1').decode(self.encoding)
+            try:
+                value = value.encode('ISO-8859-1').decode(self.encoding)
+            except LookupError:
+                pass  # unknown encoding in the test source
         self.output.append(value)
 
     def _collect(self):
