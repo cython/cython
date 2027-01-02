@@ -76,11 +76,18 @@ cdef extern from "Python.h":
     int __Pyx_PyList_SET_ITEM(object pylist, Py_ssize_t i, object o) except -1
     const Py_ssize_t PY_SSIZE_T_MAX
 
+{{if is_slice}}
+    Py_ssize_t PySlice_AdjustIndices(Py_ssize_t length, Py_ssize_t *start, Py_ssize_t *stop, Py_ssize_t step)
+{{endif}}
+
 @cname("{{cname}}")
-cdef object {{cname}}(const __pyx_cpp_vector[X]& v):
+cdef object {{cname}}(const __pyx_cpp_vector[X]& v{{if is_slice}}, Py_ssize_t start, Py_ssize_t stop{{endif}}):
     if v.size() > <size_t> PY_SSIZE_T_MAX:
         raise MemoryError()
     v_size_signed = <Py_ssize_t> v.size()
+{{if is_slice}}
+    v_size_signed = PySlice_AdjustIndices(v_size_signed, &start, &stop, 1)
+{{endif}}
 
     o = PyList_New(v_size_signed)
 
@@ -88,7 +95,7 @@ cdef object {{cname}}(const __pyx_cpp_vector[X]& v):
     cdef object item
 
     for i in range(v_size_signed):
-        item = v[i]
+        item = v[{{if is_slice}}start + {{endif}}i]
         Py_INCREF(item)
         __Pyx_PyList_SET_ITEM(o, i, item)
 

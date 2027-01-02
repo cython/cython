@@ -4697,6 +4697,18 @@ class CppClassType(CType):
                     return False
             return True
 
+    def create_vector_slice_utility_code(self, env):
+        from .UtilityCode import CythonUtilityCode
+        item_type = self.templates[0]
+        item_type.create_to_py_utility_code(env)
+        cname = f"__pyx_convert_vector_slice_to_py_{item_type.specialization_name()}"
+        env.use_utility_code(CythonUtilityCode.load(
+            "vector.to_py", "CppConvert.pyx",
+            outer_module_scope=env.global_scope(),
+            context={'cname': cname, 'X': item_type, 'is_slice': True},
+        ))
+        return cname
+
     def create_to_py_utility_code(self, env):
         if self.to_py_function is not None:
             return True
@@ -4721,6 +4733,7 @@ class CppClassType(CType):
                 prefix = ''
             cname = "__pyx_convert_%s%s_to_py_%s" % (prefix, cls, "____".join(tags))
             context.update({
+                'is_slice': False,
                 'cname': cname,
                 'maybe_unordered': self.maybe_unordered(),
                 'type': self.cname,
