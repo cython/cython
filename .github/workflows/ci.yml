@@ -352,7 +352,7 @@ jobs:
     with:
       os: ${{ matrix.os }}
       python-version: ${{ matrix.python-version }}
-      backend: ${{ startsWith(matrix.cstd, 'cpp') && 'cpp' || 'c' }}
+      backend: ${{ startsWith(matrix.cstd, 'c++') && 'cpp' || 'c' }}
       extra_cflags: "-std=${{ matrix.cstd }}"
       extra_hash: "-${{ matrix.cstd == 'c++20' && 'cpp20' || matrix.cstd }}"
       gcc_version: "13"
