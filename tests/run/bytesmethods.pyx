@@ -1,3 +1,5 @@
+# tag: gh6302
+
 cimport cython
 
 cdef extern from *:
@@ -15,6 +17,33 @@ fake_none = object()
 
 
 ### .startswith()
+
+@cython.test_assert_path_exists(
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_TailmatchLiteral']",
+)
+@cython.test_fail_if_path_exists(
+    "//PythonCapiFunctionNode[@cname='__Pyx_PyBytes_TailmatchSingle']",
+    "//SimpleCallNode",
+)
+def bytes_literal_affixes(bytes s):
+    r"""
+    >>> bytes_literal_affixes(b'')
+    (False, False, True, True)
+    >>> bytes_literal_affixes(b'a')
+    (False, False, True, True)
+    >>> bytes_literal_affixes(b'a\x00')
+    (True, True, True, True)
+    >>> bytes_literal_affixes(b'a\x00b')
+    (True, False, True, True)
+    >>> bytes_literal_affixes(b'ba\x00')
+    (False, True, True, True)
+    >>> bytes_literal_affixes(None)
+    Traceback (most recent call last):
+    ...
+    AttributeError: 'NoneType' object has no attribute 'startswith'
+    """
+    return s.startswith(b'a\x00'), s.endswith(b'a\x00'), s.startswith(b''), s.endswith(b'')
+
 
 @cython.test_assert_path_exists(
     "//PythonCapiCallNode",

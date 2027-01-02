@@ -956,6 +956,29 @@ static int __Pyx_PyUnicode_Tailmatch(PyObject* s, PyObject* substr,
 }
 
 
+/////////////// bytes_tailmatch_literal.proto ///////////////
+
+static CYTHON_INLINE int __Pyx_PyBytes_TailmatchLiteral(PyObject* self, const char* literal,
+                                                        Py_ssize_t length, int direction); /*proto*/
+
+/////////////// bytes_tailmatch_literal ///////////////
+
+static CYTHON_INLINE int __Pyx_PyBytes_TailmatchLiteral(PyObject* self, const char* literal,
+                                                        Py_ssize_t length, int direction) {
+    #if CYTHON_ASSUME_SAFE_MACROS && CYTHON_ASSUME_SAFE_SIZE
+    const char* data = PyBytes_AS_STRING(self);
+    Py_ssize_t size = PyBytes_GET_SIZE(self);
+    #else
+    char* data;
+    Py_ssize_t size;
+    if (unlikely(PyBytes_AsStringAndSize(self, &data, &size) < 0)) return -1;
+    #endif
+    if (size < length) return 0;
+    if (direction > 0) data += size - length;
+    return !memcmp(data, literal, (size_t) length);
+}
+
+
 /////////////// bytes_tailmatch_single.proto ///////////////
 
 static int __Pyx_PyBytes_TailmatchSingle(PyObject* self, PyObject* arg,
