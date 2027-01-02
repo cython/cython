@@ -93,7 +93,17 @@ static PyObject* __Pyx_PyType_FromMetaclass(PyTypeObject *metaclass, PyObject *m
 #define __Pyx_PyType_FromMetaclass(me, mo, s, b) PyType_FromMetaclass(me, mo, s, b)
 #endif
 
+// A shared type that does not fit this module is left alone and the module uses
+// its own, unless the warning is turned into an error.
+static int __Pyx_WarnCachedTypeMismatch(const char *name) {
+    if (!PyErr_ExceptionMatches(PyExc_TypeError)) return -1;
+    PyErr_Clear();
+    return PyErr_WarnFormat(PyExc_RuntimeWarning, 1,
+        "Shared Cython type %.200s does not match this module, using a separate type", name);
+}
+
 static PyTypeObject *__Pyx_FetchCommonTypeFromSpec(PyTypeObject *metaclass, PyObject *module, PyType_Spec *spec, PyObject *bases) {
+    int use_own_type = 0;
     PyObject *abi_module = NULL, *cached_type = NULL, *abi_module_dict, *new_cached_type, *py_object_name;
     int get_item_ref_result;
     // get the final part of the object name (after the last dot)
@@ -114,10 +124,14 @@ static PyTypeObject *__Pyx_FetchCommonTypeFromSpec(PyTypeObject *metaclass, PyOb
         if (__Pyx_VerifyCachedType(
               cached_type,
               object_name,
-              spec->basicsize) < 0) {
+              spec->basicsize) == 0) {
+            goto done;
+        }
+        if (__Pyx_WarnCachedTypeMismatch(object_name) < 0) {
             goto bad;
         }
-        goto done;
+        Py_CLEAR(cached_type);
+        use_own_type = 1;
     } else if (unlikely(get_item_ref_result == -1)) {
         goto bad;
     }
@@ -129,19 +143,23 @@ static PyTypeObject *__Pyx_FetchCommonTypeFromSpec(PyTypeObject *metaclass, PyOb
         CYTHON_USE_MODULE_STATE ? module : abi_module,
         spec, bases);
     if (unlikely(!cached_type)) goto bad;
+    if (unlikely(use_own_type)) goto done;
 
     new_cached_type = __Pyx_PyDict_SetDefault(abi_module_dict, py_object_name, cached_type);
     if (unlikely(new_cached_type != cached_type)) {
         if (unlikely(!new_cached_type)) goto bad;
         // race to initialize it - use the value that's already been set.
-        Py_DECREF(cached_type);
-        cached_type = new_cached_type;
-
         if (__Pyx_VerifyCachedType(
-                cached_type,
+                new_cached_type,
                 object_name,
-                spec->basicsize) < 0) {
-            goto bad;
+                spec->basicsize) == 0) {
+            Py_DECREF(cached_type);
+            cached_type = new_cached_type;
+        } else {
+            Py_DECREF(new_cached_type);
+            if (__Pyx_WarnCachedTypeMismatch(object_name) < 0) {
+                goto bad;
+            }
         }
         goto done;
     } else {
