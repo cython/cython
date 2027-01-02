@@ -460,8 +460,11 @@ class ListCompInClass(object):
     >>> x = ListCompInClass()
     >>> x.listcomp
     [1, 2, 3]
+    >>> x.object_listcomp
+    ['a', 'b']
     """
     listcomp = [i+1 for i in range(3)]
+    object_listcomp = [s for s in "a b".split()]
 
 
 cdef class ListCompInCClass:

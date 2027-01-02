@@ -3846,7 +3846,7 @@ class ModuleNode(Nodes.Node, Nodes.BlockNode):
             for entry in rev_entries:
                 if entry.visibility != 'extern':
                     if entry.type.is_pyobject and entry.used:
-                        if entry.is_cglobal:
+                        if entry.is_cglobal or entry.in_subscope:
                             # TODO - eventually these should probably be in the module state too
                             entry_cname = entry.cname
                         else:
