@@ -23,10 +23,10 @@
 // below.  That's defined later because the appropriate get and set
 // functions aren't visible yet.
 typedef struct arraydescr {
-    union {
+    union arraydescr_tc {
         char typecode_char;  // pre-3.15
         char typecode_array[3]; // post-3.15
-    };
+    } tc;
     int itemsize;
     PyObject * (*getitem)(struct arrayobject *, Py_ssize_t);
     int (*setitem)(struct arrayobject *, Py_ssize_t, PyObject *);
