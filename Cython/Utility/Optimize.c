@@ -63,6 +63,28 @@ static CYTHON_INLINE int __Pyx_PyList_Append(PyObject* list, PyObject* x) {
 #endif
 
 
+/////////////// ListCompNew.proto ///////////////
+
+#if CYTHON_USE_PYLIST_INTERNALS && CYTHON_ASSUME_SAFE_MACROS && CYTHON_ASSUME_SAFE_SIZE
+static CYTHON_INLINE PyObject* __Pyx_ListComp_New(Py_ssize_t size); /*proto*/
+#else
+#define __Pyx_ListComp_New(size) PyList_New(0)
+#endif
+
+/////////////// ListCompNew ///////////////
+
+#if CYTHON_USE_PYLIST_INTERNALS && CYTHON_ASSUME_SAFE_MACROS && CYTHON_ASSUME_SAFE_SIZE
+static CYTHON_INLINE PyObject* __Pyx_ListComp_New(Py_ssize_t size) {
+    // Bound speculative allocation when evaluating an item raises early.
+    PyObject *list = PyList_New(size > 0 && size <= 4096 ? size : 0);
+    if (likely(list)) {
+        Py_SET_SIZE(list, 0);
+    }
+    return list;
+}
+#endif
+
+
 /////////////// ListCompAppend.proto ///////////////
 
 #if CYTHON_USE_PYLIST_INTERNALS && CYTHON_ASSUME_SAFE_MACROS && CYTHON_ASSUME_SAFE_SIZE
